@@ -38,3 +38,5 @@ fs.copyFileSync(path.join(root, 'packaging/patches/ffmpeg-d3d11-scale.patch'), p
 console.log(JSON.stringify({ archive, sha256, files: files.length }));
 
 fs.copyFileSync(path.join(root, 'packaging/patches/libvpl-mingw-crt.patch'), path.join(output, 'libvpl-mingw-crt.patch'));
+
+fs.copyFileSync(path.join(root, 'packaging/patches/ffmpeg-ddagrab-single-copy.patch'), path.join(output, 'ffmpeg-ddagrab-single-copy.patch'));

@@ -1,0 +1,143 @@
+--- a/libavfilter/vsrc_ddagrab.c
++++ b/libavfilter/vsrc_ddagrab.c
+@@ -104,6 +104,11 @@
+     int        allow_fallback;
+     int        force_fmt;
+     int        dup_frames;
++    int        single_copy;
++    int        restore_cursor;
++    ID3D11Texture2D *cursor_background;
++    D3D11_BOX cursor_background_rect;
++    int cursor_background_valid;
+ } DdagrabContext;
+ 
+ #define OFFSET(x) offsetof(DdagrabContext, x)
+@@ -157,6 +162,7 @@
+ 
+     release_resource(&dda->probed_texture);
+     release_resource(&dda->buffer_texture);
++    release_resource(&dda->cursor_background);
+ 
+     release_resource(&dda->dxgi_outdupl);
+     release_resource(&dda->mouse_resource_view);
+@@ -716,6 +722,14 @@
+             goto error;
+         }
+ 
++        if (dda->single_copy && dda->last_frame->buf[0]) {
++            release_resource(&desktop_resource);
++            *desktop_texture = (ID3D11Texture2D *)dda->last_frame->data[0];
++            ID3D11Texture2D_AddRef(*desktop_texture);
++            dda->restore_cursor = 1;
++            return 0;
++        }
++
+         // Unfortunately, we can't rely on the desktop_resource's format in this case.
+         // The API might even return it in with a format that was not in the initial
+         // list of supported formats, and it can change/flicker randomly.
+@@ -742,6 +756,13 @@
+         ret = AVERROR_EXTERNAL;
+         goto error;
+     }
++
++    dda->restore_cursor = 0;
++    // The published frame already pins the previous desktop texture. Preserve
++    // only the cursor-sized background instead of copying a second entire 4K
++    // desktop on every update. Rotation/cropping keep the upstream cache path.
++    if (dda->single_copy)
++        return 0;
+ 
+     if (!dda->buffer_texture) {
+         D3D11_TEXTURE2D_DESC desc;
+@@ -904,6 +925,9 @@
+     dda->width -= FFMAX(dda->width - dda->raw_width + dda->offset_x, 0);
+     dda->height -= FFMAX(dda->height - dda->raw_height + dda->offset_y, 0);
+ 
++    dda->single_copy = dda->output_desc.Rotation == DXGI_MODE_ROTATION_IDENTITY &&
++                       !dda->offset_x && !dda->offset_y &&
++                       dda->width == dda->raw_width && dda->height == dda->raw_height;
+     dda->time_base  = av_inv_q(dda->framerate);
+     dda->time_frame = av_gettime_relative() / av_q2d(dda->time_base);
+     dda->time_timeout = av_rescale_q(1, dda->time_base, (AVRational) { 1, 1000 }) / 2;
+@@ -1087,6 +1111,60 @@
+     return ret;
+ }
+ 
++static int preserve_cursor_background(AVFilterContext *avctx, AVFrame *frame)
++{
++    DdagrabContext *dda = avctx->priv;
++    ID3D11Texture2D *texture = (ID3D11Texture2D *)frame->data[0];
++    ID3D11DeviceContext *context = dda->device_hwctx->device_context;
++    UINT subresource = (UINT)(uintptr_t)frame->data[1];
++    D3D11_TEXTURE2D_DESC desktop, pointer, cached;
++    D3D11_BOX area;
++    HRESULT hr;
++    int x, y;
++
++    if (!dda->single_copy)
++        return 0;
++    // Pointer-only notifications reuse the previous composited frame. Erase
++    // its cursor first, including when the pointer has since become invisible.
++    if (dda->restore_cursor && dda->cursor_background_valid) {
++        D3D11_BOX old = dda->cursor_background_rect;
++        D3D11_BOX source = { 0, 0, 0, old.right - old.left, old.bottom - old.top, 1 };
++        ID3D11DeviceContext_CopySubresourceRegion(context, (ID3D11Resource *)texture,
++            subresource, old.left, old.top, 0,
++            (ID3D11Resource *)dda->cursor_background, 0, &source);
++    }
++    dda->cursor_background_valid = 0;
++    if (!dda->draw_mouse || !dda->mouse_texture || dda->mouse_x < 0 || dda->mouse_y < 0)
++        return 0;
++    ID3D11Texture2D_GetDesc(texture, &desktop);
++    ID3D11Texture2D_GetDesc(dda->mouse_texture, &pointer);
++    x = dda->mouse_x; y = dda->mouse_y;
++    if (x >= dda->width || y >= dda->height)
++        return 0;
++    area = (D3D11_BOX){ x, y, 0, FFMIN((unsigned)x + pointer.Width, dda->width),
++                       FFMIN((unsigned)y + pointer.Height, dda->height), 1 };
++    if (dda->cursor_background) {
++        ID3D11Texture2D_GetDesc(dda->cursor_background, &cached);
++        if (cached.Width != area.right - area.left || cached.Height != area.bottom - area.top || cached.Format != desktop.Format)
++            release_resource(&dda->cursor_background);
++    }
++    if (!dda->cursor_background) {
++        D3D11_TEXTURE2D_DESC desc = { .Width = area.right - area.left,
++            .Height = area.bottom - area.top, .MipLevels = 1, .ArraySize = 1,
++            .Format = desktop.Format, .SampleDesc = { .Count = 1 }, .Usage = D3D11_USAGE_DEFAULT };
++        hr = ID3D11Device_CreateTexture2D(dda->device_hwctx->device, &desc, NULL, &dda->cursor_background);
++        if (FAILED(hr)) {
++            av_log(avctx, AV_LOG_ERROR, "Cursor background allocation failed: %lx\n", hr);
++            return AVERROR_EXTERNAL;
++        }
++    }
++    ID3D11DeviceContext_CopySubresourceRegion(context, (ID3D11Resource *)dda->cursor_background,
++        0, 0, 0, 0, (ID3D11Resource *)texture, subresource, &area);
++    dda->cursor_background_rect = area;
++    dda->cursor_background_valid = 1;
++    return 0;
++}
++
+ static int ddagrab_request_frame(AVFilterLink *outlink)
+ {
+     AVFilterContext *avctx = outlink->src;
+@@ -1186,7 +1264,8 @@
+         dda->device_hwctx->device_context,
+         (ID3D11Resource*)frame->data[0], (UINT)(intptr_t)frame->data[1],
+         0, 0, 0,
+-        (ID3D11Resource*)cur_texture, 0,
++        (ID3D11Resource*)cur_texture,
++        dda->restore_cursor ? (UINT)(uintptr_t)dda->last_frame->data[1] : 0,
+         &box);
+ 
+     release_resource(&cur_texture);
+@@ -1197,6 +1276,10 @@
+         ret = AVERROR_EXTERNAL;
+         goto fail;
+     }
++
++    ret = preserve_cursor_background(avctx, frame);
++    if (ret < 0)
++        goto fail;
+ 
+     if (dda->draw_mouse) {
+         ret = draw_mouse_pointer(avctx, frame);
