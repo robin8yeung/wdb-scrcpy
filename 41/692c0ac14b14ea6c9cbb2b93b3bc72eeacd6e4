@@ -1,0 +1,41 @@
+src/wdb.js
+  8137335461988282 17,22-23,25-26,32-40,42,44-46,54-55,69-71,83,88,92
+packaging/patches/ffmpeg-d3d11-scale.patch
+  8137335461988282 3-39,48
+src/wdb-forward-host.js
+  8137335461988282 3
+tests/wdb.test.js
+  8137335461988282 21-22,48-50
+tests/forward-host.test.js
+  8137335461988282 10,26-43
+install.ps1
+  8137335461988282 29-39,76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.9.6",
+  "base_commit_sha": "41692c0ac14b14ea6c9cbb2b93b3bc72eeacd6e4",
+  "prompts": {
+    "8137335461988282": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27df2-83e9-7150-b533-a95e1e4d42f3",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Yang.YueBin <yangyuebin@cvte.com>",
+      "messages": [],
+      "total_additions": 104,
+      "total_deletions": 22,
+      "accepted_lines": 155,
+      "overriden_lines": 0,
+      "messages_url": "https://gitai.cvte.com/cas/451583953e80d44277a05dc699bb5de6805250a6c95560aa857c3327abe3c771",
+      "token_usage": {
+        "input_tokens": 1275692,
+        "output_tokens": 580602,
+        "cache_read_tokens": 164363832,
+        "cache_creation_tokens": null,
+        "total_cost": null
+      }
+    }
+  }
+}
