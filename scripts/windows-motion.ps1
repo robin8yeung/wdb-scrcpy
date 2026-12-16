@@ -1,4 +1,5 @@
-# Controlled dynamic scene for desktop performance acceptance. Own window only.
+# Controlled dynamic scene. Update only the moving region so the source itself
+# does not become a 4K GDI+ full-frame repaint benchmark.
 param([int]$Seconds=120)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Windows.Forms
@@ -11,29 +12,46 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 public class WdbScrcpyMotion : Form {
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint period);
+    [DllImport("winmm.dll")] static extern uint timeEndPeriod(uint period);
     readonly Stopwatch clock=Stopwatch.StartNew();
     readonly Timer timer=new Timer();
     readonly int seconds;
-    int painted;
+    int painted, previousCount;
+    double previousTime;
+    Rectangle moving;
     public WdbScrcpyMotion(int duration) {
         seconds=duration; Text="wdb-scrcpy controlled motion test";
-        DoubleBuffered=true; WindowState=FormWindowState.Maximized;
-        timer.Interval=16;
-        timer.Tick+=(s,e)=>{ if(clock.Elapsed.TotalSeconds>=seconds) Close(); else Invalidate(); };
+        SetStyle(ControlStyles.OptimizedDoubleBuffer|ControlStyles.AllPaintingInWmPaint|ControlStyles.UserPaint|ControlStyles.Opaque,true);
+        BackColor=Color.FromArgb(12,28,52); WindowState=FormWindowState.Maximized;
+        timer.Interval=8;
+        timer.Tick+=(s,e)=>{
+            double time=clock.Elapsed.TotalSeconds;
+            if(time>=seconds) { Close(); return; }
+            int w=ClientSize.Width,h=ClientSize.Height;
+            var next=new Rectangle((int)((time*700)%(Math.Max(1,w-320))),h/2,320,160);
+            var dirty=Rectangle.Union(moving,next); moving=next; Invalidate(dirty);
+            if(time-previousTime>=1) {
+                Text="wdb-scrcpy controlled motion test | source "+((painted-previousCount)/(time-previousTime)).ToString("F1")+" fps | painted "+painted;
+                previousCount=painted; previousTime=time;
+            }
+        };
         timer.Start();
     }
+    protected override void OnPaintBackground(PaintEventArgs e) { }
     protected override void OnPaint(PaintEventArgs e) {
-        double time=clock.Elapsed.TotalSeconds; int w=ClientSize.Width,h=ClientSize.Height;
-        e.Graphics.Clear(Color.FromArgb(12,28,52));
-        for(int i=0;i<12;i++) {
-            int x=(int)((time*700+i*w/12)%(w+200))-100;
-            using(var brush=new SolidBrush(Color.FromArgb(30+i*12,130+i*7,220))) e.Graphics.FillRectangle(brush,x,80+i*(h-250)/12,160,50);
+        using(var brush=new SolidBrush(BackColor)) e.Graphics.FillRectangle(brush,e.ClipRectangle);
+        using(var brush=new SolidBrush(Color.FromArgb(44,168,240))) e.Graphics.FillRectangle(brush,moving);
+        if(e.ClipRectangle.Top<140) {
+            using(var font=new Font("Consolas",28)) e.Graphics.DrawString("wdb-scrcpy | dynamic 4K source | partial redraw",font,Brushes.White,40,30);
         }
-        using(var font=new Font("Consolas",36)) e.Graphics.DrawString("wdb-scrcpy | dynamic 4K source | painted "+(++painted)+" | "+time.ToString("F2")+" s",font,Brushes.White,40,25);
-        using(var brush=new SolidBrush(Color.FromArgb((int)(time*23)%255,(int)(time*37)%255,160))) e.Graphics.FillRectangle(brush,40,h-120,w-80,80);
+        painted++;
     }
     protected override void OnFormClosed(FormClosedEventArgs e) { timer.Stop(); timer.Dispose(); Console.WriteLine("Painted="+painted+";Seconds="+clock.Elapsed.TotalSeconds); base.OnFormClosed(e); }
-    [STAThread] public static void Run(int duration) { SetProcessDPIAware(); Application.Run(new WdbScrcpyMotion(duration)); }
+    [STAThread] public static void Run(int duration) {
+        SetProcessDPIAware(); bool precision=timeBeginPeriod(1)==0;
+        try { Application.Run(new WdbScrcpyMotion(duration)); } finally { if(precision)timeEndPeriod(1); }
+    }
 }
 '@
 [WdbScrcpyMotion]::Run($Seconds)

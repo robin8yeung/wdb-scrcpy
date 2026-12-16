@@ -8,7 +8,7 @@ wdb-scrcpy CLI（Node）
     │    配对 / TLS / 普通用户 shell / push / task / forward
     │      ↓ 官方 Windows WDB（不修改）
     │    独立普通用户桌面端（C# / .NET Framework）
-    │      ├─ FFmpeg Desktop Duplication → D3D11 缩放 → Media Foundation → H.264 fMP4
+    │      ├─ FFmpeg Desktop Duplication → GPU 缩放 → Quick Sync / Media Foundation → H.264 NUT
     │      └─ Windows SendInput / Unicode / 物理坐标
     │
     └─ 标准管道 ↔ SDL / FFmpeg 原生窗口
@@ -28,7 +28,7 @@ CLI 通过父管道租约监督官方 WDB forward 子进程；父进程异常死
 
 ## 桌面协议 v1
 
-4 字节大端长度（含类型字节）+ 1 字节类型 + payload。1=hello JSON，2=视频字节，3=控制 JSON，4=错误 JSON，5=服务端帧统计 JSON；payload 最大 1 MiB。视频块保持 MP4 字节顺序，不假设 TCP 分块是视频帧。客户端首帧控制验证单次令牌和版本；服务端报告图像尺寸、物理源矩形、codec 和能力。
+4 字节大端长度（含类型字节）+ 1 字节类型 + payload。1=hello JSON，2=低延迟 NUT 视频字节，3=控制 JSON，4=错误 JSON，5=服务端帧统计 JSON；payload 最大 1 MiB。视频块保持封装字节顺序（当前 NUT，兼容旧 MP4），不假设 TCP 分块是视频帧。客户端首帧控制验证单次令牌和版本；服务端报告图像尺寸、物理源矩形、codec 和能力。
 
 控制包括 0..1 归一化 pointer、button、SDL scancode 映射到稳定命名的 key、UTF-16 Unicode text、release、ping 和 stop。无任意命令执行消息。Mac Command 组合键映射为 Ctrl，单独 Command 对应 Windows 键；粘贴先释放远端修饰键再注入本机剪贴板文本，延迟 Command 处理以避免误开 Windows 开始菜单。该状态机有独立原生回归；真实中文落点通过 Windows 侧对 PID 已验证的测试记事本控件执行只读 WM_GETTEXT 精确确认。
 
@@ -39,7 +39,7 @@ CLI 通过父管道租约监督官方 WDB forward 子进程；父进程异常死
 ## 后续依赖顺序
 
 1. 原生主链加固：输入布局/IME、多屏/高 DPI/失焦释放、断网及窗口清理完整矩阵，Windows 客户端构建和实机验证。
-2. 性能：DXGI/D3D11 采集、硬编、时间戳与输入到上屏计量；当前 GDI+软件编码未达到 scrcpy 性能。
+2. 性能：DXGI/D3D11 采集、硬编、时间戳与输入到上屏计量；当前已经使用桌面复制及硬编，完整链路仍未达到 ≥25fps 门槛。
 3. 音频、录制、双向剪贴板与文件拖放。
 4. 编解码/变换、原生窗口完整选项、控制/音频/录制独立模式。
 5. 虚拟显示器、HID/手柄、触摸、摄像头/虚拟摄像头和平台特有行为映射，涉及驱动的能力独立授权与验收。
@@ -50,3 +50,9 @@ CLI 通过父管道租约监督官方 WDB forward 子进程；父进程异常死
 ## 远端部署
 
 每个平台发行包包含同一份预编译 Windows 桌面端（EXE、编码器和 LGPL 动态库）。使用本地版本清单验证归档 SHA-256，并通过 WDB shell 校验远端关键文件。缺失时以 push 上传、解压到会话私有目录，验证后原子移动到带内容哈希的缓存目录；兼容缓存可复用。每个会话的 token、配置和就绪文件置于独立 GUID 目录，结束后删除。
+
+## 静态画面与首帧
+
+视频使用 NUT 的完整逐帧包边界，关闭封装层等待后续帧的行为。原生端报告首个真实解码帧，CLI 才打印 Connected。回归把单个视频包截至有效负载末尾，既不发送第二帧也不关闭 stdin，确认首帧已解码；MP4 夹具继续验证兼容路径。
+
+官方 WDB 短任务和转发都由父管道租约监督。CLI 被强制终止时 EOF 回收对应命令；不会自动重连或重放输入。实际转发子进程故障注入已验证 CLI 错误退出和进程回收，见 ACCEPTANCE.md。
