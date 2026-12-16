@@ -19,6 +19,7 @@ internal static class WindowsLauncher {
         result.Append('\\',slashes*2); result.Append('"'); return result.ToString();
     }
     private static int Main(string[] args) {
+        var commandName=Path.GetFileNameWithoutExtension(Assembly.GetExecutingAssembly().Location);
         try {
             var directory=Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
             var root=File.ReadAllText(Path.Combine(directory,".wdb-scrcpy-home"),Encoding.UTF8).Trim();
@@ -26,7 +27,10 @@ internal static class WindowsLauncher {
             if(!Regex.IsMatch(version,@"^\d+\.\d+\.\d+(-[A-Za-z0-9.-]+)?$")) throw new InvalidDataException("Invalid installed version");
             var payload=Path.Combine(root,"versions",version);
             var node=Path.Combine(payload,"runtime","node.exe");
-            var command=new StringBuilder(Quote(Path.Combine(payload,"bin","wdb-scrcpy.js")));
+            var entry=String.Equals(commandName,"wdb",StringComparison.OrdinalIgnoreCase)
+                ? Path.Combine(payload,"node_modules","@tsingwill","wdb","bin","wdb.js")
+                : Path.Combine(payload,"bin","wdb-scrcpy.js");
+            var command=new StringBuilder(Quote(entry));
             foreach(var arg in args) command.Append(" ").Append(Quote(arg));
             using(var child=new Process { StartInfo=new ProcessStartInfo(node,command.ToString()) {UseShellExecute=false} }) {
                 ConsoleCancelEventHandler cancel=(sender,e)=>{e.Cancel=true;};
@@ -34,6 +38,6 @@ internal static class WindowsLauncher {
                 try { child.Start(); child.WaitForExit(); return child.ExitCode; }
                 finally { Console.CancelKeyPress-=cancel; }
             }
-        } catch(Exception e) { Console.Error.WriteLine("wdb-scrcpy: "+e.Message); return 1; }
+        } catch(Exception e) { Console.Error.WriteLine(commandName+": "+e.Message); return 1; }
     }
 }

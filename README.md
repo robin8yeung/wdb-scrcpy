@@ -21,7 +21,7 @@
 
 ### 1. 一行安装客户端
 
-发行包自带 **Node、原生窗口和动态库**，无需 npm、Homebrew、Visual Studio 或本地编译。安装到当前用户目录，不使用 sudo，不替换现有 Node/WDB。
+发行包自带 **Node、原生窗口和动态库**，无需 npm、Homebrew、Visual Studio 或本地编译。安装到当前用户目录；已有 `wdb` 命令直接复用，缺失时提供随包的官方 CLI 入口。
 
 **macOS 14+ · Apple Silicon / Intel**
 

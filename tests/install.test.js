@@ -17,7 +17,7 @@ function fixture(t) {
   for (const dir of [assets, mock, path.join(root, 'tmp'), path.join(payload, 'runtime'), path.join(payload, 'bin')]) fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(mock, 'uname'), '#!/bin/sh\ncase "$1" in -s) echo Darwin;; -m) echo arm64;; esac\n', { mode: 0o755 });
   fs.writeFileSync(path.join(mock, 'sysctl'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
-  fs.writeFileSync(path.join(payload, 'runtime/node'), '#!/bin/sh\nexec ' + JSON.stringify(process.execPath) + ' "$@"\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(payload, 'runtime/node'), '#!/bin/sh\nexec ' + ("'" + process.execPath.replaceAll("'", "'\\''") + "'") + ' "$@"\n', { mode: 0o755 });
   fs.writeFileSync(path.join(payload, 'bin/self-check.js'), "console.log(JSON.stringify({status:'ok'}));");
   fs.writeFileSync(path.join(payload, 'bin/wdb-scrcpy.js'), "if(process.argv[2]==='--version')console.log('0.1.0');else console.log(JSON.stringify(process.argv.slice(2)));");
   const archive = path.join(assets, name + '.tar.gz');
@@ -53,4 +53,19 @@ unixTest('archive symlinks and an unrelated existing command are refused', t => 
 });
 unixTest('bad versions are rejected before any archive lookup', t => {
   const f = fixture(t); f.env.WDB_SCRCPY_VERSION = '../../escape'; assert.match(f.run().stderr, /Invalid release version/);
+});
+unixTest('a clean PATH gets an official WDB launcher with exact argument forwarding', t => {
+  const f = fixture(t); f.env.PATH = path.join(f.root, 'mock-bin') + ':/usr/bin:/bin:/usr/sbin:/sbin';
+  const official = path.join(f.payload, 'node_modules/@tsingwill/wdb/bin'); fs.mkdirSync(official, { recursive: true });
+  fs.writeFileSync(path.join(official, 'wdb.js'), 'console.log(JSON.stringify(process.argv.slice(2)));'); f.packageArchive();
+  const installed = f.run(); assert.equal(installed.status, 0, installed.stderr);
+  const argv = ['connect', 'example.test:18766', '--name', 'a "quoted" 中文 name'];
+  const result = spawnSync(path.join(f.env.WDB_SCRCPY_BIN_DIR, 'wdb'), argv, { env: f.env, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr); assert.deepEqual(JSON.parse(result.stdout), argv);
+});
+unixTest('an existing official WDB command is preserved', t => {
+  const f = fixture(t); const original = '#!/bin/sh\necho existing-wdb\n';
+  const official = path.join(f.root, 'mock-bin/wdb'); fs.writeFileSync(official, original, { mode: 0o755 });
+  const installed = f.run(); assert.equal(installed.status, 0, installed.stderr);
+  assert.equal(fs.readFileSync(official, 'utf8'), original); assert.equal(fs.existsSync(path.join(f.env.WDB_SCRCPY_BIN_DIR, 'wdb')), false);
 });

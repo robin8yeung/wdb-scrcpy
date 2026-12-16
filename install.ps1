@@ -85,6 +85,11 @@ try {
     Copy-Item -LiteralPath (Join-Path $destination 'resources\windows-launcher.exe') -Destination $temporaryLauncher
     Move-Item -LiteralPath $temporaryLauncher -Destination $launcher -Force
     [IO.File]::WriteAllText($homeMarker,$installRoot,(New-Object Text.UTF8Encoding($false)))
+    $officialWdb = @(Get-Command wdb,wdb.exe,wdb.cmd,wdb.ps1 -ErrorAction SilentlyContinue)
+    $existingWdbFiles = @('wdb','wdb.exe','wdb.cmd','wdb.ps1' | Where-Object { Test-Path -LiteralPath (Join-Path $binDirectory $_) })
+    if ($officialWdb.Count -eq 0 -and $existingWdbFiles.Count -eq 0) {
+        Copy-Item -LiteralPath (Join-Path $destination 'resources\windows-launcher.exe') -Destination (Join-Path $binDirectory 'wdb.exe')
+    }
     $current = Join-Path $installRoot 'current'
     [IO.File]::WriteAllText(($current + '.tmp'),$version,(New-Object Text.UTF8Encoding($false)))
     Move-Item -LiteralPath ($current + '.tmp') -Destination $current -Force

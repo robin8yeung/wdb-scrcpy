@@ -25,7 +25,7 @@ irm https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.ps1 | 
 | Windows 文件 | `%LOCALAPPDATA%\Programs\wdb-scrcpy\versions\<version>` |
 | Windows 命令 | `%LOCALAPPDATA%\Programs\wdb-scrcpy\bin\wdb-scrcpy.exe` |
 
-会添加当前用户 PATH；新开终端生效。不会修改系统 Node、npm、WDB、执行策略或安全软件。重复安装相同哈希版本可重复执行，哈希不同的同名版本不会覆盖。
+会添加当前用户 PATH；新开终端生效。已有 `wdb` 命令不覆盖；缺失时用随包 Node 提供固定版本的官方 CLI 入口，无需另装 Node/npm。不会修改执行策略或安全软件。重复安装相同哈希版本可重复执行，哈希不同的同名版本不会覆盖。
 
 ## 固定版本、路径与离线安装
 

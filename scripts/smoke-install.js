@@ -24,6 +24,8 @@ try {
   const doctor = JSON.parse(run(path.join(versionRoot, 'runtime', process.platform === 'win32' ? 'node.exe' : 'node'), [path.join(versionRoot, 'bin/self-check.js')]));
   if (doctor.status !== 'ok' || doctor.decodedFrames !== 15) throw new Error('Installed native decoder failed');
   const installedCli = path.join(installRoot, 'versions', require('../package.json').version, 'bin/wdb-scrcpy.js');
+  const official = path.join(bin, process.platform === 'win32' ? 'wdb.exe' : 'wdb');
+  if (!run(official, ['--version']).includes('0.1.2')) throw new Error('Portable official WDB entry is missing');
   const original = fs.readFileSync(installedCli);
   try {
     fs.writeFileSync(installedCli, 'console.log(JSON.stringify(process.argv.slice(2)));');

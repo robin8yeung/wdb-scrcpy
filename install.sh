@@ -69,6 +69,29 @@ mv -- "$INSTALL_ROOT/bin/wdb-scrcpy.tmp" "$INSTALL_ROOT/bin/wdb-scrcpy"
 printf '#!/bin/sh\n# managed by wdb-scrcpy\nexec %q "$@"\n' "$INSTALL_ROOT/bin/wdb-scrcpy" > "$BIN_DIR/wdb-scrcpy.tmp"
 chmod 755 "$BIN_DIR/wdb-scrcpy.tmp"
 mv -- "$BIN_DIR/wdb-scrcpy.tmp" "$BIN_DIR/wdb-scrcpy"
+# Provide the pinned official command only when the user has no WDB entry.
+# Connection management stays in the unmodified public WDB executable.
+if [[ ! -e "$BIN_DIR/wdb" && ! -L "$BIN_DIR/wdb" ]] && ! command -v wdb >/dev/null 2>&1; then
+  if [[ -e "$INSTALL_ROOT/bin/wdb" || -L "$INSTALL_ROOT/bin/wdb" ]] && ! grep -Fq '# managed by wdb-scrcpy' "$INSTALL_ROOT/bin/wdb"; then
+    echo 'Existing private WDB command is not managed by this installer' >&2; exit 1
+  fi
+  cat > "$INSTALL_ROOT/bin/wdb.tmp" <<'WDB_LAUNCHER'
+#!/bin/sh
+# managed by wdb-scrcpy (official WDB launcher)
+set -eu
+base=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+version=$(cat "$base/current")
+case "$version" in ''|*[!0-9A-Za-z.-]*) echo 'Invalid installed version' >&2; exit 1;; esac
+exec "$base/versions/$version/runtime/node" "$base/versions/$version/node_modules/@tsingwill/wdb/bin/wdb.js" "$@"
+WDB_LAUNCHER
+  chmod 755 "$INSTALL_ROOT/bin/wdb.tmp"
+  mv -- "$INSTALL_ROOT/bin/wdb.tmp" "$INSTALL_ROOT/bin/wdb"
+  if [[ "$BIN_DIR" != "$INSTALL_ROOT/bin" ]]; then
+    printf '#!/bin/sh\n# managed by wdb-scrcpy (official WDB launcher)\nexec %q "$@"\n' "$INSTALL_ROOT/bin/wdb" > "$BIN_DIR/wdb.tmp"
+    chmod 755 "$BIN_DIR/wdb.tmp"
+    mv -- "$BIN_DIR/wdb.tmp" "$BIN_DIR/wdb"
+  fi
+fi
 if [[ "${WDB_SCRCPY_MODIFY_PATH:-1}" = 1 ]]; then
   PROFILE="${WDB_SCRCPY_PROFILE:-}"
   if [[ -z "$PROFILE" ]]; then
