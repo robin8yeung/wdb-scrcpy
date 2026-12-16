@@ -1,0 +1,45 @@
+scripts/generate-icons.py
+  8137335461988282 1,9-12
+docs/RELEASE-NOTES.md
+  8137335461988282 13
+assets/icons/README.md
+  8137335461988282 3,5,7
+docs/assets/quick-start.svg
+  8137335461988282 1
+native-client/Credits.rtf
+  8137335461988282 7
+README.md
+  8137335461988282 106,108
+scripts/render-readme.py
+  8137335461988282 21,25
+assets/icons/metadata.json
+  8137335461988282 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.9.6",
+  "base_commit_sha": "fb3481c35c604f76e99f97a07f97fab07d3407e8",
+  "prompts": {
+    "8137335461988282": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27df2-83e9-7150-b533-a95e1e4d42f3",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Yang.YueBin <yangyuebin@cvte.com>",
+      "messages": [],
+      "total_additions": 368,
+      "total_deletions": 110,
+      "accepted_lines": 365,
+      "overriden_lines": 0,
+      "messages_url": "https://gitai.cvte.com/cas/a0094e1ea594a533d23b5dd390d0bc2f947991a0cfbb049629ab951294f6007b",
+      "token_usage": {
+        "input_tokens": 924432,
+        "output_tokens": 397597,
+        "cache_read_tokens": 118716444,
+        "cache_creation_tokens": null,
+        "total_cost": null
+      }
+    }
+  }
+}
