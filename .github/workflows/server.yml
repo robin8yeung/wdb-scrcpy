@@ -48,5 +48,14 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: windows-server
-          path: resources/server/*
+          path: |
+            resources/server/*.zip
+            resources/server/server.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-server-source
+          path: |
+            resources/server/*.tar.*
+            resources/server/*.patch
           if-no-files-found: error

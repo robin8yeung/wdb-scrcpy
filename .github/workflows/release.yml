@@ -36,7 +36,8 @@ jobs:
           node-version: 24.15.0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: windows-server
+          pattern: windows-server*
+          merge-multiple: true
           path: resources/server
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c
         if: runner.os == 'Windows'

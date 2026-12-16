@@ -18,6 +18,8 @@ VPL_HASH=$(node -p 'require("./packaging/dependencies.json").libvpl.sha256')
 if [ ! -f "$CACHE/$VPL_FILE" ]; then curl --fail --location --proto '=https' --tlsv1.2 --retry 2 --output "$CACHE/$VPL_FILE" "$VPL_URL"; fi
 [ "$(sha256sum "$CACHE/$VPL_FILE" | awk '{print $1}')" = "$VPL_HASH" ] || { echo 'Intel VPL source checksum mismatch' >&2; exit 1; }
 tar -xf "$CACHE/$VPL_FILE" -C "$WORK"
+VPL_SOURCE="$WORK/libvpl-$(node -p 'require("./packaging/dependencies.json").libvpl.version')"
+(cd "$VPL_SOURCE" && patch --forward -p1 < "$ROOT/packaging/patches/libvpl-mingw-crt.patch")
 VPL_PREFIX="$WORK/dest/wdb-scrcpy-server-sdk"
 cmake -S "$WORK/libvpl-$(node -p 'require("./packaging/dependencies.json").libvpl.version')" -B "$WORK/vpl-build" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release "-DCMAKE_INSTALL_PREFIX=$(cygpath -m "$VPL_PREFIX")" \

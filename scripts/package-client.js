@@ -49,7 +49,7 @@ function bundleMac(executable, sdk, frameworks) {
 function bundleWindows(executable, sdk, output) {
   const search = [path.join(sdk, 'bin'), path.join(sdk, 'lib'), ...process.env.PATH.split(path.delimiter)];
   const seen = new Set();
-  const system = /^(api-ms-|ext-ms-|kernel32|user32|gdi32|advapi32|shell32|ole32|oleaut32|ws2_32|msvcrt|ucrtbase|ntdll|winmm|imm32|version|setupapi|cfgmgr32|hid|dinput8|dxgi|d3d11|d3d9|d3dcompiler_47|dxguid|opengl32|secur32|bcrypt|crypt32|shlwapi|comctl32|comdlg32|rpcrt4|psapi|powrprof|dwmapi|uxtheme|winspool|mfplat|mfuuid|avrt|msimg32|netapi32|iphlpapi|winhttp|userenv|normaliz|dbghelp)(\.|-)/i;
+  const system = /^(api-ms-|ext-ms-|kernel32|user32|gdi32|advapi32|shell32|ole32|oleaut32|ws2_32|msvcrt|ucrtbase|ntdll|winmm|imm32|version|setupapi|cfgmgr32|hid|dinput8|dxgi|dxva2|pathcch|d3d11|d3d9|d3dcompiler_47|dxguid|opengl32|secur32|bcrypt|crypt32|shlwapi|comctl32|comdlg32|rpcrt4|psapi|powrprof|dwmapi|uxtheme|winspool|mfplat|mfuuid|avrt|msimg32|netapi32|iphlpapi|winhttp|userenv|normaliz|dbghelp)(\.|-)/i;
   function scan(file) {
     if (seen.has(file)) return; seen.add(file);
     const dependencies = [...run('objdump', ['-p', file]).matchAll(/DLL Name:\s*([^\r\n]+)/g)].map(match => match[1].trim());
@@ -136,6 +136,7 @@ async function main() {
     for (const source of [pins.ffmpeg, pins.sdl2]) copy(path.join(cache, source.file), path.join(dist, source.file));
     copy(path.join(root, 'resources/server', pins.libvpl.file), path.join(dist, pins.libvpl.file));
     copy(path.join(root, 'resources/server', pins.serverFfmpeg.file), path.join(dist, pins.serverFfmpeg.file));
+    copy(path.join(root, 'packaging/patches/libvpl-mingw-crt.patch'), path.join(dist, 'libvpl-mingw-crt.patch'));
     copy(path.join(root, 'packaging/patches/ffmpeg-d3d11-scale.patch'), path.join(dist, 'ffmpeg-d3d11-scale.patch'));
     copy(server.archive, path.join(dist, server.manifest.archive));
     console.log(JSON.stringify({ asset, sha256: digest, smoke }, null, 2));

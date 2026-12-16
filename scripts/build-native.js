@@ -11,7 +11,7 @@ if (!['arm64', 'x64'].includes(targetArch)) throw new Error('Supported native ar
 const cmakeCandidates = [process.env.CMAKE_BINARY || 'cmake'];
 if (!process.env.CMAKE_BINARY && process.platform === 'darwin') {
   const sdk = path.join(os.homedir(), 'Library/Android/sdk/cmake');
-  if (fs.existsSync(sdk)) for (const version of fs.readdirSync(sdk).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) cmakeCandidates.push(path.join(sdk, version, 'bin/cmake'));
+  if (fs.existsSync(sdk)) for (const version of fs.readdirSync(sdk).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))) cmakeCandidates.push(path.join(sdk, version, 'bin/cmake'));
 }
 const cmake = cmakeCandidates.find(file => {
   const probe = spawnSync(file, ['--version'], { encoding: 'utf8' });
@@ -25,6 +25,11 @@ if (process.platform === 'darwin') pkgPaths.push('/opt/homebrew/opt/sdl2/lib/pkg
 if (environment.PKG_CONFIG_PATH) pkgPaths.push(environment.PKG_CONFIG_PATH);
 environment.PKG_CONFIG_PATH = pkgPaths.join(path.delimiter);
 const args = ['-S', path.join(root, 'native-client'), '-B', buildDirectory, '-DCMAKE_BUILD_TYPE=Release', `-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=${output}`, `-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE=${output}`];
+if (process.platform === 'darwin') {
+  const sdkRoot = spawnSync('xcrun', ['--show-sdk-path'], { encoding: 'utf8' });
+  if (sdkRoot.status !== 0) throw new Error('Xcode SDK is unavailable');
+  args.push(`-DCMAKE_OSX_SYSROOT=${sdkRoot.stdout.trim()}`);
+}
 if (process.platform === 'darwin') args.push(`-DCMAKE_OSX_ARCHITECTURES=${targetArch === 'arm64' ? 'arm64' : 'x86_64'}`, '-DCMAKE_OSX_DEPLOYMENT_TARGET=14.0');
 if (process.env.WDB_SCRCPY_SDK) args.push('-UAV_*', '-U__pkg_config_checked_AV', '-Upkgcfg_lib_AV_*', `-DCMAKE_PREFIX_PATH=${process.env.WDB_SCRCPY_SDK}`, `-DSDL2_DIR=${path.join(process.env.WDB_SCRCPY_SDK, 'lib/cmake/SDL2')}`);
 if (process.env.CMAKE_GENERATOR) args.push('-G', process.env.CMAKE_GENERATOR);

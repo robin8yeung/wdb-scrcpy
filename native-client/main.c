@@ -20,6 +20,9 @@
 #endif
 #include "app_icon.h"
 #include "command_keys.h"
+#ifdef __APPLE__
+void wdb_apply_app_icon(void);
+#endif
 #ifdef _WIN32
 static char **unicode_args; static int unicode_count;
 static void free_unicode_args(void) { if(unicode_args) { for(int i=0;i<unicode_count;i++) free(unicode_args[i]); free(unicode_args); } }
@@ -238,6 +241,9 @@ int main(int argc,char **argv) {
     if (!window) { fprintf(stderr,"SDL window: %s\n",SDL_GetError()); SDL_DestroyMutex(s.mutex); SDL_Quit(); return 1; }
     SDL_Surface *icon=SDL_CreateRGBSurfaceWithFormatFrom((void *)app_icon_rgba,app_icon_width,app_icon_height,32,app_icon_width*4,SDL_PIXELFORMAT_RGBA32);
     if (icon) { SDL_SetWindowIcon(window,icon); SDL_FreeSurface(icon); }
+    #ifdef __APPLE__
+    wdb_apply_app_icon();
+    #endif
     if (fullscreen) SDL_SetWindowFullscreen(window,SDL_WINDOW_FULLSCREEN_DESKTOP);
     SDL_Renderer *renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_ACCELERATED);
     if (!renderer) renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
