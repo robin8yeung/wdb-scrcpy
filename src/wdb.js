@@ -19,8 +19,8 @@ class Wdb {
     if (this.options.device) global.push('--device', this.options.device);
     if (this.options.config) global.push('--config', this.options.config);
     const bounded = [...args];
-    if (!bounded.includes('--reconnect-timeout')) bounded.push('--reconnect-timeout', '0');
-    if (!bounded.includes('--request-timeout')) bounded.push('--request-timeout', '15000');
+    if (!supervise && !bounded.includes('--reconnect-timeout')) bounded.push('--reconnect-timeout', '0');
+    if (!supervise && !bounded.includes('--request-timeout')) bounded.push('--request-timeout', '15000');
     const argv = [cliPath(), ...global, ...bounded, '--json'];
     if (supervise) argv.unshift(path.join(__dirname, 'wdb-forward-host.js'));
     return this.spawn(process.execPath, argv, { stdio: [supervise ? 'pipe' : 'ignore', 'pipe', 'pipe'], windowsHide: true });

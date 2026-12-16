@@ -1,6 +1,23 @@
 --- a/libavfilter/vf_scale_d3d11.c
 +++ b/libavfilter/vf_scale_d3d11.c
-@@ -381,7 +381,7 @@
+@@ -223,7 +223,7 @@
+     int subIdx = (int)(intptr_t)in->data[1];
+ 
+     D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC inputViewDesc = {
+-        .FourCC = s->input_format,
++        .FourCC = 0,
+         .ViewDimension = D3D11_VPIV_DIMENSION_TEXTURE2D,
+         .Texture2D.ArraySlice = subIdx
+     };
+@@ -373,14 +373,14 @@
+     frames_ctx->sw_format = s->format;
+     frames_ctx->width = s->width;
+     frames_ctx->height = s->height;
+-    frames_ctx->initial_pool_size = 10;
++    frames_ctx->initial_pool_size = 0;
+ 
+     if (ctx->extra_hw_frames > 0)
+         frames_ctx->initial_pool_size += ctx->extra_hw_frames;
  
      AVD3D11VAFramesContext *frames_hwctx = frames_ctx->hwctx;
      frames_hwctx->MiscFlags = 0;

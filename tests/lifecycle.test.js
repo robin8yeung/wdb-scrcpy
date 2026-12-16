@@ -69,6 +69,7 @@ test('deployment waits on a separate readiness-file task and never assumes live 
     async run(args) {
       calls.push(args);
       if (args[0] === 'info') return { streaming: { version: 1, tcpForward: true }, desktop: { available: true } };
+      if (args[0] === 'task' && args[1] === 'wait') return { data: { exitCode: 0, stdout: 'WDB_SCRCPY_READY' } };
       if (args[0] === 'push' || args[0] === 'task') return {};
       if (args.includes('--detach')) return { id: 'fixture-task' };
       if (args[2].startsWith('$p=')) return { data: { exitCode: 0, stdout: JSON.stringify({ directory }) } };

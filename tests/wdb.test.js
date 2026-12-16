@@ -24,13 +24,17 @@ test('runtime uses the published public CLI, device selectors stay separate argv
   assert.equal(psQuote("C:\\O'Brien\\agent.ps1"), "'C:\\O''Brien\\agent.ps1'");
 });
 test('forward waits for fragmented NDJSON ready and closes its owned process once', async () => {
-  let child, killed = 0;
-  const wdb = new Wdb({}, () => {
+  let child, killed = 0, invocation;
+  const wdb = new Wdb({}, (exe, args) => {
+    invocation = args;
     child = fakeChild(); const kill = child.kill; child.kill = () => { killed++; return kill(); };
     queueMicrotask(() => { child.stdout.write('{"event":"rea'); child.stdout.write('dy","listen":{"host":"127.0.0.1","port":12345}}\n'); });
     return child;
   });
   const rule = await wdb.forward(23456, () => assert.fail('unexpected failure'));
+  assert.equal(invocation.includes('--reconnect-timeout'), false);
+  assert.equal(invocation.includes('--request-timeout'), false);
+  assert.match(invocation[0], /wdb-forward-host\.js$/);
   assert.equal(rule.port, 12345); await Promise.all([rule.close(), rule.close()]); assert.equal(killed, 1);
 });
 test('forward rejects non-loopback ready without exposing a tunnel', async () => {

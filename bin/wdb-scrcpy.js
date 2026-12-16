@@ -58,7 +58,8 @@ async function main(argv) {
     }
     previousServer = stats;
   });
-  const stop = () => { viewer.endInput(); void session.close(); };
+  let interrupted = false;
+  const stop = () => { interrupted = true; viewer.endInput(); void session.close(); };
   process.once('SIGINT', stop); process.once('SIGTERM', stop);
   try {
     log('info', 'Preparing Windows desktop through official wdb…');
@@ -66,6 +67,8 @@ async function main(argv) {
     if (session.closing) return;
     await session.connect();
     await new Promise(resolve => { if (session.closing) resolve(); else session.once('closed', resolve); });
+  } catch (error) {
+    if (!interrupted) throw error;
   } finally {
     await viewer.close(); await session.close();
     process.removeListener('SIGINT', stop); process.removeListener('SIGTERM', stop);

@@ -61,6 +61,11 @@ function bundleWindows(executable, sdk, output) {
         if (!from) throw new Error('Missing release DLL: ' + name);
         copy(from, destination);
       }
+      if (/^libwinpthread-1\.dll$/i.test(name)) {
+        const license = search.flatMap(dir => ['libwinpthread', 'winpthreads'].map(component => path.resolve(dir, '../share/licenses', component, 'COPYING'))).find(file => fs.existsSync(file));
+        if (!license) throw new Error('MinGW winpthreads license is missing');
+        copy(license, path.join(output, 'winpthreads-LICENSE.txt'));
+      }
       scan(destination);
     }
   }

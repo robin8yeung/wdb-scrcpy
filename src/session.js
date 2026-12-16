@@ -76,7 +76,12 @@ class Session extends EventEmitter {
       // Observe a per-session readiness file in one bounded remote task instead.
       const readyFile = psQuote(this.remoteDirectory + '\\session.json.ready');
       const errorFile = psQuote(this.remoteDirectory + '\\session.json.error');
-      const waiting = await this.wdb.run(['shell', '--script', `$deadline=[DateTime]::UtcNow.AddSeconds(35); while(-not (Test-Path -LiteralPath ${readyFile})) { if([IO.File]::Exists(${errorFile})) { throw [IO.File]::ReadAllText(${errorFile}) }; if([DateTime]::UtcNow -gt $deadline) { throw 'Desktop agent startup timed out; inspect its task output' }; Start-Sleep -Milliseconds 200 }; Write-Output 'WDB_SCRCPY_READY'`, '--timeout', '40000'], { signal: this.abort.signal });
+      const readyTask = await this.wdb.run(['shell', '--script', `$deadline=[DateTime]::UtcNow.AddSeconds(35); while(-not (Test-Path -LiteralPath ${readyFile})) { if([IO.File]::Exists(${errorFile})) { throw [IO.File]::ReadAllText(${errorFile}) }; if([DateTime]::UtcNow -gt $deadline) { throw 'Desktop agent startup timed out; inspect its task output' }; Start-Sleep -Milliseconds 200 }; Write-Output 'WDB_SCRCPY_READY'`, '--timeout', '40000', '--detach']);
+      this.readyTaskId = readyTask.task?.id || readyTask.id || readyTask.taskId;
+      if (!this.readyTaskId) throw new Error('wdb did not identify the startup watcher task');
+      this.checkOpen();
+      const waiting = await this.wdb.run(['task', 'wait', this.readyTaskId, '--wait-timeout', '40000'], { signal: this.abort.signal });
+      this.readyTaskId = null;
       if (!shellResult(waiting).includes('WDB_SCRCPY_READY')) throw new Error('Desktop agent did not become ready');
       this.checkOpen();
       this.emit('log', 'Opening the official WDB tunnel…');
@@ -138,7 +143,7 @@ class Session extends EventEmitter {
       }
       this.dialSocket?.destroy(); this.socket?.destroy();
       await this.forward?.close().catch(() => {});
-      if (this.taskId) await this.wdb.run(['task', 'cancel', this.taskId, '--reconnect-timeout', '0', '--request-timeout', '1500'], { timeout: 2500 }).catch(e => this.emit('cleanup-warning', e.message));
+      for (const taskId of [this.readyTaskId, this.taskId].filter(Boolean)) await this.wdb.run(['task', 'cancel', taskId, '--reconnect-timeout', '0', '--request-timeout', '1500'], { timeout: 2500 }).catch(e => this.emit('cleanup-warning', e.message));
       if (this.remoteDirectory) {
         const dir = psQuote(this.remoteDirectory);
         await this.wdb.run(['shell', '--script', `Remove-Item -LiteralPath ${dir} -Recurse -Force -ErrorAction Stop`, '--reconnect-timeout', '0', '--request-timeout', '1500'], { timeout: 2500 }).catch(e => this.emit('cleanup-warning', e.message));

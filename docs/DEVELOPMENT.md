@@ -51,6 +51,6 @@ node scripts/package-server.js
 
 或运行 `Windows desktop server` workflow，取得 `windows-server` artifact，解压到 `resources/server/`，再打包客户端。该目录不提交二进制。所有客户端使用同一份 server.json/ZIP；开发 CLI 也要求该完整目录。
 
-桌面端使用固定 FFmpeg 9.0.3 LGPL 动态构建：Desktop Duplication、Direct3D11 缩放、Media Foundation。`packaging/patches/ffmpeg-d3d11-scale.patch` 移除旧驱动不支持的 VIDEO_ENCODER 纹理绑定；实际编码接收回读的 NV12。原始源码、补丁和构建脚本均随发行提供。客户端 FFmpeg 7.0.2 解码 SDK 独立固定，不与服务端动态库混用。
+桌面端使用固定 FFmpeg 9.0.3 LGPL 动态构建：Desktop Duplication、Direct3D11 缩放、Media Foundation。`packaging/patches/ffmpeg-d3d11-scale.patch` 使用单纹理池、正确的 DXGI 输入格式并移除旧驱动不支持的 VIDEO_ENCODER 纹理绑定；实际编码接收回读的 NV12。原始源码、补丁和构建脚本均随发行提供。客户端 FFmpeg 7.0.2 解码 SDK 独立固定，不与服务端动态库混用。
 
 `WDB_CONFIG`、`WDB_SCRCPY_NATIVE_BINARY` 是内部开发覆盖项；安装器离线自检入口为 `node bin/self-check.js`。公开命令只介绍远程桌面参数，定义见 CLI.md。

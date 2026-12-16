@@ -232,6 +232,8 @@ int main(int argc,char **argv) {
     SDL_Rect usable; if (SDL_GetDisplayUsableBounds(0,&usable)<0) { usable.w=1600; usable.h=1000; }
     double factor=fmin(1,fmin((double)usable.w*.8/s.width,(double)usable.h*.8/s.height));
     int w=window_width ? window_width : (int)(s.width*factor), h=window_height ? window_height : (int)(s.height*factor);
+    if(window_width && !window_height) h=(int)((double)window_width*s.height/s.width);
+    if(window_height && !window_width) w=(int)((double)window_height*s.width/s.height);
     SDL_Window *window=SDL_CreateWindow(title,SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,w,h,SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI|(borderless?SDL_WINDOW_BORDERLESS:0)|(top?SDL_WINDOW_ALWAYS_ON_TOP:0));
     if (!window) { fprintf(stderr,"SDL window: %s\n",SDL_GetError()); SDL_DestroyMutex(s.mutex); SDL_Quit(); return 1; }
     SDL_Surface *icon=SDL_CreateRGBSurfaceWithFormatFrom((void *)app_icon_rgba,app_icon_width,app_icon_height,32,app_icon_width*4,SDL_PIXELFORMAT_RGBA32);
