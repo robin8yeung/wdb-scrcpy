@@ -1,0 +1,95 @@
+src/server-package.js
+  8137335461988282 1-62
+docs/DEVELOPMENT.md
+  8137335461988282 42-56
+src/options.js
+  8137335461988282 2-3,5-7,9-20,22-27,29,31,33-37
+.github/workflows/server.yml
+  8137335461988282 4,25,28-30,38-44
+install.sh
+  8137335461988282 45,83
+docs/RELEASE-NOTES.md
+  8137335461988282 6
+docs/PARITY.md
+  8137335461988282 11,13,15,38,43-46
+bin/wdb-scrcpy.js
+  8137335461988282 8,10-30,34-36,40-44,47-50,53-60,64
+src/session.js
+  8137335461988282 9,19-20,24,36-48,60-61,65-70,78-79,82,111,113,129,141,144
+tests/install.test.js
+  8137335461988282 19
+scripts/windows-motion.ps1
+  8137335461988282 1-39
+scripts/package-client.js
+  8137335461988282 82,86-88,123,132-134
+docs/ARCHITECTURE.md
+  8137335461988282 11,25,31,37,49-52
+src/wdb-forward-host.js
+  8137335461988282 1-15
+bin/self-check.js
+  8137335461988282 1-3
+agent/DesktopAgent.cs
+  8137335461988282 175-198,218,238-239
+README.md
+  8137335461988282 40,42,47-48,51,61,66,73,81-85,89
+tests/forward-host.test.js
+  8137335461988282 1-25
+tests/protocol.test.js
+  8137335461988282 29-37
+tests/wdb.test.js
+  8137335461988282 22
+tests/lifecycle.test.js
+  8137335461988282 46,57,68,75-76,81,83,88-101
+docs/CLI.md
+  8137335461988282 1-35
+src/native-viewer.js
+  8137335461988282 11-12
+docs/INSTALL.md
+  8137335461988282 6,50-51,54-55,58
+native-client/main.c
+  8137335461988282 309
+tests/native-viewer.test.js
+  8137335461988282 43-45
+.github/workflows/release.yml
+  8137335461988282 13-14,16,37-40,99
+THIRD-PARTY-NOTICES.md
+  8137335461988282 12,14,16
+src/protocol.js
+  8137335461988282 3
+install.ps1
+  8137335461988282 55,85
+scripts/smoke-install.js
+  8137335461988282 23-24
+src/wdb.js
+  8137335461988282 17,21-26,28-29,33-36,41,43,57,64
+tests/server-package.test.js
+  8137335461988282 1-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.9.6",
+  "base_commit_sha": "c6abbcb0f768b69049a35199325fa4f388fef794",
+  "prompts": {
+    "8137335461988282": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27df2-83e9-7150-b533-a95e1e4d42f3",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Yang.YueBin <yangyuebin@cvte.com>",
+      "messages": [],
+      "total_additions": 367,
+      "total_deletions": 67,
+      "accepted_lines": 506,
+      "overriden_lines": 0,
+      "messages_url": "https://gitai.cvte.com/cas/1c7f5b799c684e2340b3acb43825c0feb143452b40d0645ef4ae217da572967b",
+      "token_usage": {
+        "input_tokens": 963996,
+        "output_tokens": 415544,
+        "cache_read_tokens": 120876659,
+        "cache_creation_tokens": null,
+        "total_cost": null
+      }
+    }
+  }
+}
