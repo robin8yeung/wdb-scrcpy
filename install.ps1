@@ -57,14 +57,6 @@ try {
     $unpack = Join-Path $work 'unpack'
     Expand-Archive -LiteralPath $archive -DestinationPath $unpack
     $payload = Join-Path $unpack $top
-    $node = Join-Path $payload 'runtime\node.exe'
-    $cli = Join-Path $payload 'bin\wdb-scrcpy.js'
-    if (-not (Test-Path -LiteralPath $node -PathType Leaf) -or -not (Test-Path -LiteralPath $cli -PathType Leaf)) { throw 'Incomplete release package' }
-    if (-not (Test-Path -LiteralPath (Join-Path $payload 'resources\windows-launcher.exe') -PathType Leaf)) { throw 'Windows command launcher is missing' }
-    $actualVersion = & $node $cli --version
-    if ($LASTEXITCODE -ne 0 -or $actualVersion.Trim() -ne $version) { throw 'Release version mismatch' }
-    & $node (Join-Path $payload 'bin\self-check.js')
-    if ($LASTEXITCODE -ne 0) { throw 'Native runtime verification failed' }
     $versions = Join-Path $installRoot 'versions'
     foreach ($directory in @($versions,$binDirectory)) { New-Item -ItemType Directory -Path $directory -Force | Out-Null }
     $destination = Join-Path $versions $version
@@ -75,6 +67,17 @@ try {
         Set-Content -LiteralPath (Join-Path $payload '.archive-sha256') -Value $expected -Encoding ASCII
         Move-OwnedPayload $payload $destination
     }
+    # Keep the final version path stable before loading any executable/DLL.
+    # The current command is switched only after the checks below succeed.
+    $payload = $destination
+    $node = Join-Path $payload 'runtime\node.exe'
+    $cli = Join-Path $payload 'bin\wdb-scrcpy.js'
+    if (-not (Test-Path -LiteralPath $node -PathType Leaf) -or -not (Test-Path -LiteralPath $cli -PathType Leaf)) { throw 'Incomplete release package' }
+    if (-not (Test-Path -LiteralPath (Join-Path $payload 'resources\windows-launcher.exe') -PathType Leaf)) { throw 'Windows command launcher is missing' }
+    $actualVersion = & $node $cli --version
+    if ($LASTEXITCODE -ne 0 -or $actualVersion.Trim() -ne $version) { throw 'Release version mismatch' }
+    & $node (Join-Path $payload 'bin\self-check.js')
+    if ($LASTEXITCODE -ne 0) { throw 'Native runtime verification failed' }
     $launcher = Join-Path $binDirectory 'wdb-scrcpy.exe'
     $homeMarker = Join-Path $binDirectory '.wdb-scrcpy-home'
     if ((Test-Path -LiteralPath $launcher) -and -not (Test-Path -LiteralPath $homeMarker)) { throw 'Existing command is not managed by this installer' }

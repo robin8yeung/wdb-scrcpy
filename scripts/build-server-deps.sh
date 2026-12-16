@@ -41,9 +41,9 @@ patch --forward -p1 < "$ROOT/packaging/patches/ffmpeg-ddagrab-single-copy.patch"
   --disable-ffplay --disable-ffprobe --enable-ffmpeg --enable-mediafoundation --enable-d3d11va --enable-libvpl \
   --enable-avcodec --enable-avformat --enable-avutil --enable-avdevice --enable-avfilter \
   --enable-swscale --enable-swresample \
-  --enable-indev=lavfi --enable-filter=ddagrab,scale_d3d11,hwdownload,hwmap,format,scale,testsrc2 \
+  --enable-indev=lavfi --enable-filter=ddagrab,vpp_qsv,scale_d3d11,hwdownload,hwmap,format,scale,testsrc2 \
   --enable-encoder=h264_mf,h264_qsv,wrapped_avframe,rawvideo --enable-decoder=wrapped_avframe,rawvideo \
-  --enable-muxer=mp4,null --enable-protocol=pipe,file --extra-ldflags=-static-libgcc
+  --enable-muxer=mp4,nut,null --enable-protocol=pipe,file --extra-ldflags=-static-libgcc
 make -j "${WDB_SCRCPY_BUILD_JOBS:-4}"
 make install DESTDIR="$WORK/dest"
 printf '\nServer SDK prepared\n'

@@ -23,7 +23,7 @@ CMAKE="${CMAKE_BINARY:-cmake}"
 JOBS="${WDB_SCRCPY_BUILD_JOBS:-4}"
 case "$JOBS" in ''|*[!0-9]*) echo 'Invalid build job count' >&2; exit 1;; esac
 SDK_ARGS=(-DCMAKE_BUILD_TYPE=Release "-DCMAKE_INSTALL_PREFIX=$PREFIX" -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF -DSDL_TESTS=OFF -DSDL_FRAMEWORK=OFF)
-FF_ARGS=(--prefix=/wdb-scrcpy-sdk --disable-everything --disable-autodetect --disable-programs --disable-doc --enable-shared --disable-static --disable-debug --disable-gpl --disable-nonfree --disable-version3 --disable-avdevice --disable-avfilter --disable-swresample --disable-postproc --enable-avcodec --enable-avformat --enable-avutil --enable-swscale --enable-decoder=h264 --enable-parser=h264 --enable-demuxer=mov --disable-network --disable-x86asm)
+FF_ARGS=(--prefix=/wdb-scrcpy-sdk --disable-everything --disable-autodetect --disable-programs --disable-doc --enable-shared --disable-static --disable-debug --disable-gpl --disable-nonfree --disable-version3 --disable-avdevice --disable-avfilter --disable-swresample --disable-postproc --enable-avcodec --enable-avformat --enable-avutil --enable-swscale --enable-decoder=h264 --enable-parser=h264 --enable-demuxer=mov,nut --disable-network --disable-x86asm)
 case "$(uname -s)" in
   Darwin)
     case "$ARCH" in arm64) TARGET_CPU=arm64;; x64) TARGET_CPU=x86_64;; *) echo 'Unsupported Mac architecture' >&2; exit 1;; esac

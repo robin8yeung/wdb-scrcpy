@@ -47,6 +47,7 @@ typedef struct {
     AVFrame *pending;
     SDL_atomic_t quit, done, failed, frames;
     int width, height, no_control, decode_only;
+    const char *container;
 } State;
 
 static void emit(const char *json) { puts(json); fflush(stdout); }
@@ -80,7 +81,9 @@ static int read_media(void *opaque, uint8_t *buf, int size) {
 }
 static int interrupted(void *opaque) { return SDL_AtomicGet(&((State *)opaque)->quit); }
 static void publish(State *s, AVFrame *frame) {
-    SDL_AtomicIncRef(&s->frames);
+    if (SDL_AtomicAdd(&s->frames, 1) == 0) {
+        printf("{\"event\":\"first-frame\",\"width\":%d,\"height\":%d}\n",frame->width,frame->height); fflush(stdout);
+    }
     if (s->decode_only) return;
     AVFrame *copy=av_frame_clone(frame);
     if (!copy) { SDL_AtomicSet(&s->failed,1); return; }
@@ -108,7 +111,9 @@ static int decode(void *opaque) {
     AVDictionary *options=NULL;
     av_dict_set(&options,"probesize","32768",0);
     av_dict_set(&options,"analyzeduration","0",0);
-    result=avformat_open_input(&format,"pipe:0",av_find_input_format("mov"),&options);
+    const AVInputFormat *input_format=av_find_input_format(s->container);
+    if(!input_format) { av_dict_free(&options); result=AVERROR_DEMUXER_NOT_FOUND; goto cleanup; }
+    result=avformat_open_input(&format,"pipe:0",input_format,&options);
     av_dict_free(&options);
     if (result<0) goto cleanup;
     opened=1;
@@ -198,7 +203,7 @@ int main(int argc,char **argv) {
 #ifdef _WIN32
     if(!windows_utf8_args(&argc,&argv)) return 2;
 #endif
-    State s; SDL_zero(s); s.width=1920; s.height=1080;
+    State s; SDL_zero(s); s.width=1920; s.height=1080; s.container="mov";
     const char *title="wdb-scrcpy";
     int fullscreen=0, borderless=0, top=0, window_width=0, window_height=0;
     for (int i=1;i<argc;i++) {
@@ -220,6 +225,10 @@ int main(int argc,char **argv) {
         else if (i+1<argc && !strcmp(argv[i],"--height")) s.height=atoi(argv[++i]);
         else if (i+1<argc && !strcmp(argv[i],"--window-width")) window_width=atoi(argv[++i]);
         else if (i+1<argc && !strcmp(argv[i],"--window-height")) window_height=atoi(argv[++i]);
+        else if (i+1<argc && !strcmp(argv[i],"--format")) {
+            s.container=argv[++i];
+            if(strcmp(s.container,"mov") && strcmp(s.container,"nut")) { fprintf(stderr,"Unsupported native media container\n"); return 2; }
+        }
         else if (i+1<argc && !strcmp(argv[i],"--title")) title=argv[++i];
         else { fprintf(stderr,"Unknown native viewer argument: %s\n",argv[i]); return 2; }
     }
@@ -231,7 +240,7 @@ int main(int argc,char **argv) {
     if (SDL_Init(s.decode_only ? SDL_INIT_TIMER : SDL_INIT_VIDEO|SDL_INIT_EVENTS|SDL_INIT_TIMER)<0) { fprintf(stderr,"SDL: %s\n",SDL_GetError()); return 1; }
     s.mutex=SDL_CreateMutex();
     if (!s.mutex) { SDL_Quit(); return 1; }
-    if (s.decode_only) { int result=decode(&s); printf("{\"event\":\"decoded\",\"frames\":%d}\n",SDL_AtomicGet(&s.frames)); SDL_DestroyMutex(s.mutex); SDL_Quit(); return result; }
+    if (s.decode_only) { emit("{\"event\":\"decoder-ready\"}"); int result=decode(&s); printf("{\"event\":\"decoded\",\"frames\":%d}\n",SDL_AtomicGet(&s.frames)); SDL_DestroyMutex(s.mutex); SDL_Quit(); return result; }
     SDL_Rect usable; if (SDL_GetDisplayUsableBounds(0,&usable)<0) { usable.w=1600; usable.h=1000; }
     double factor=fmin(1,fmin((double)usable.w*.8/s.width,(double)usable.h*.8/s.height));
     int w=window_width ? window_width : (int)(s.width*factor), h=window_height ? window_height : (int)(s.height*factor);

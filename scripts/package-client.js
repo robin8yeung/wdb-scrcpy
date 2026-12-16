@@ -91,6 +91,7 @@ async function main() {
     const server = await require('../src/server-package').loadServerBundle();
     copy(path.join(root, 'resources/server/server.json'), path.join(stage, 'resources/server/server.json'));
     copy(server.archive, path.join(stage, 'resources/server', server.manifest.archive));
+    copy(path.join(root, 'tests/fixtures/h264-single-frame.nut'), path.join(stage, 'resources/h264-single-frame.nut'));
     copy(path.join(root, 'tests/fixtures/h264-fragmented.mp4'), path.join(stage, 'resources/h264-fragmented.mp4'));
     if (platform === 'win32') {
       const compiler = path.join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe');

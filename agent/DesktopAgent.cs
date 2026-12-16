@@ -220,14 +220,22 @@ namespace WdbScrcpy {
                 double scale=maxSize == 0 ? 1.0 : Math.Min(1.0,(double)maxSize/Math.Max(Bounds.Width,Bounds.Height));
                 int width=Math.Max(2,((int)(Bounds.Width*scale)/2)*2), height=Math.Max(2,((int)(Bounds.Height*scale)/2)*2);
                 if(width>8192 || height>8192) throw new InvalidOperationException("Unsupported capture dimensions; use --max-size");
-                string capture=String.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "-hide_banner -loglevel warning -f lavfi -i \"ddagrab=output_idx={0}:framerate={1}:dup_frames=0,scale_d3d11=width={2}:height={3}:format=nv12",
-                    monitor,fps,width,height);
+                string source=String.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "-hide_banner -loglevel warning -f lavfi -i \"ddagrab=output_idx={0}:framerate={1}:dup_frames=0",monitor,fps);
+                string capture=source+String.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    ",scale_d3d11=width={0}:height={1}:format=nv12",width,height);
                 string rate=String.Format(System.Globalization.CultureInfo.InvariantCulture," -b:v {0} -g {1} -bf 0",bitrate,Math.Max(1,(int)Math.Ceiling(fps)));
                 string qsvOptions=" -an -c:v h264_qsv -preset veryfast -look_ahead 0 -async_depth 1"+rate;
-                string prefix=capture+",hwmap=derive_device=qsv,format=qsv\""+qsvOptions;
-                string backend="quick-sync-gpu", probeError;
+                string prefix=source+String.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    ",hwmap=derive_device=qsv,format=qsv,vpp_qsv=w={0}:h={1}:format=nv12:async_depth=1\"",width,height)+qsvOptions;
+                string backend="quick-sync-vpp", scaler="quick-sync", probeError;
                 bool found=ProbeEncoder(ffmpeg,prefix.Replace(":dup_frames=0",":dup_frames=1")+" -frames:v 4 -f null -",out probeError);
+                if(!found) {
+                    Console.Error.WriteLine("Quick Sync scaling unavailable: "+probeError);
+                    prefix=capture+",hwmap=derive_device=qsv,format=qsv\""+qsvOptions;
+                    backend="quick-sync-gpu"; scaler="direct3d11";
+                    found=ProbeEncoder(ffmpeg,prefix.Replace(":dup_frames=0",":dup_frames=1")+" -frames:v 4 -f null -",out probeError);
+                }
                 if(!found) {
                     Console.Error.WriteLine("Quick Sync GPU mapping unavailable: "+probeError);
                     prefix=capture+",hwdownload,format=nv12\""+qsvOptions; backend="quick-sync";
@@ -244,7 +252,7 @@ namespace WdbScrcpy {
                     }
                 }
                 if(!found) throw new InvalidOperationException("ENCODER_UNAVAILABLE: " + probeError);
-                string args=prefix+" -fps_mode passthrough -movflags +frag_keyframe+empty_moov+default_base_moof -frag_duration 33333 -flush_packets 1 -progress pipe:2 -stats_period 1 -f mp4 pipe:1";
+                string args=prefix+" -fps_mode passthrough -flush_packets 1 -progress pipe:2 -stats_period 1 -f nut pipe:1";
                 Encoder=new Process { StartInfo=new ProcessStartInfo(ffmpeg,args) { UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,RedirectStandardInput=true } };
                 string diagnostics="";
                 Encoder.ErrorDataReceived+=(s,e)=>{
@@ -254,7 +262,7 @@ namespace WdbScrcpy {
                     else if(!e.Data.Contains("=")) lock(WriteLock) { diagnostics=e.Data.Length>2048 ? e.Data.Substring(0,2048) : e.Data; }
                 };
                 Encoder.Start(); OwnEncoder(); Encoder.BeginErrorReadLine();
-                SendJson(1,new { version=1, codec="h264", capture="desktop-duplication", scaling="direct3d11", encoder=backend, width=width,height=height,fps=fps,monitor=monitor,
+                SendJson(1,new { version=1, codec="h264", container="nut", capture="desktop-duplication", scaling=scaler, encoder=backend, width=width,height=height,fps=fps,monitor=monitor,
                     bounds=new { x=Bounds.X,y=Bounds.Y,width=Bounds.Width,height=Bounds.Height },
                     capabilities=new { video=true, keyboard=!readOnly,mouse=!readOnly,text=!readOnly,audio=false,clipboard=false,touch=false,gamepad=false,virtualDisplay=false } });
                 Running=true; LastPing=Stopwatch.GetTimestamp(); long start=LastPing;

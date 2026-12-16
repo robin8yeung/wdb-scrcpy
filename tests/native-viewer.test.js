@@ -24,6 +24,8 @@ test('native process receives media bytes and routes native controls without ope
   assert.deepEqual((await media)[0], Buffer.from([0, 0, 0, 1]));
   const ready = once(viewer, 'ready'); child.stdout.write('{"event":"ready","width":1280,"height":720}\n');
   assert.equal((await ready)[0].width, 1280);
+  const first = once(viewer, 'first-frame'); child.stdout.write('{\"event\":\"first-frame\",\"width\":1280,\"height\":720}\n');
+  assert.equal((await first)[0].height, 720);
   child.stdout.write('{"type":"key","code":"KeyA","down":true}\n'); assert.equal(session.controls[0].code, 'KeyA');
   child.stdout.write('{"type":"stop"}\n'); assert.equal(child.stdin.writableEnded, true); assert.equal(session.closing, true);
   child.emit('close', 0); await Promise.all([viewer.close(), viewer.close()]);

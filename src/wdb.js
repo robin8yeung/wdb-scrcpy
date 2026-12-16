@@ -73,7 +73,7 @@ class Wdb {
     const close = async () => {
       if (stopped) return exited;
       stopped = true; child.stdin?.end(); child.kill('SIGINT');
-      const killTimer = setTimeout(() => child.kill('SIGKILL'), 4000);
+      const killTimer = setTimeout(() => child.kill('SIGKILL'), 6000);
       await exited; clearTimeout(killTimer); lines.close();
     };
     return new Promise((resolve, reject) => {

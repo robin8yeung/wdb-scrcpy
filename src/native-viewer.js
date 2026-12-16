@@ -31,6 +31,7 @@ class NativeViewer extends EventEmitter {
   start(meta) {
     if (this.child || this.closing) return;
     const args = ['--width', String(meta.width), '--height', String(meta.height), '--title', this.options.windowTitle || `wdb-scrcpy - ${this.session.info?.hostname || 'Windows'}`];
+    if (meta.container === 'nut') args.push('--format', 'nut');
     if (this.options.noControl) args.push('--no-control');
     if (this.options.fullscreen) args.push('--fullscreen');
     if (this.options.alwaysOnTop) args.push('--always-on-top');
@@ -52,7 +53,7 @@ class NativeViewer extends EventEmitter {
       try {
         if (line.length > 65536) throw new Error('Native control exceeded message limit');
         const message = JSON.parse(line);
-        if (message.event === 'ready' || message.event === 'stats') { this.emit(message.event, message); return; }
+        if (['ready', 'stats', 'first-frame'].includes(message.event)) { this.emit(message.event, message); return; }
         validateControl(message);
         if (message.type === 'stop') { this.endInput('viewer'); void this.session.close(); }
         else this.session.control(message);

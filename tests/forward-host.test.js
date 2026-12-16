@@ -33,12 +33,14 @@ test('an abruptly killed owner cannot leave its official-command child alive', a
   const owner = spawn(process.execPath, [ownerFile], { stdio: ['ignore', 'pipe', 'pipe'] });
   const lines = readline.createInterface({ input: owner.stdout });
   const pid = Number((await once(lines, 'line'))[0]); assert.ok(pid > 0);
-  const exited = once(owner, 'close'); owner.kill('SIGKILL'); await exited;
+  const exited = once(owner, 'exit'); owner.kill('SIGKILL'); await exited;
   const deadline = Date.now() + 6000;
   let gone = false;
   while (Date.now() < deadline) {
     try { process.kill(pid, 0); } catch (error) { if (error.code === 'ESRCH') { gone = true; break; } throw error; }
     await new Promise(resolve => setTimeout(resolve, 50));
   }
-  lines.close(); assert.equal(gone, true, 'command child must exit after owner death');
+  lines.close(); owner.stdout.destroy(); owner.stderr.destroy();
+  if (!gone) { try { process.kill(pid, 'SIGKILL'); } catch {} }
+  assert.equal(gone, true, 'command child must exit after owner death');
 });

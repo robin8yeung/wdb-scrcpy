@@ -41,7 +41,7 @@ async function main(argv) {
   session.on('log', message => log('info', message));
   session.on('cleanup-warning', message => log('warn', 'Cleanup incomplete: ' + message));
   viewer.on('failure', error => { if (session.closing) log('error', error.message); process.exitCode = session.hello ? 2 : 1; });
-  viewer.on('ready', meta => log('info', `Connected: ${session.info.hostname}, ${meta.width}x${meta.height}, native SDL window`));
+  viewer.on('first-frame', meta => log('info', `Connected: ${session.info.hostname}, ${meta.width}x${meta.height}, native SDL window`));
   let previous;
   viewer.on('stats', stats => {
     if (options.printFps && previous) {
