@@ -6,3 +6,5 @@ dist/
 .DS_Store
 agent/bin/
 agent/obj/
+
+resources/server/

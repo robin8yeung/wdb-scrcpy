@@ -25,6 +25,8 @@ namespace WdbScrcpy {
         static IntPtr EncoderJob;
         static System.Drawing.Rectangle Bounds;
         static bool ReadOnly;
+        static long EncodedFrames;
+        [DllImport("kernel32.dll")] static extern uint SetErrorMode(uint mode);
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
         [DllImport("user32.dll")] static extern bool SetPhysicalCursorPos(int x, int y);
         [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
@@ -155,10 +157,25 @@ namespace WdbScrcpy {
                 }
             } else throw new InvalidDataException("Unsupported control");
         }
+        static bool ProbeEncoder(string ffmpeg,string args,out string diagnostics) {
+            Encoder=new Process { StartInfo=new ProcessStartInfo(ffmpeg,args) { UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true } };
+            try {
+                Encoder.Start(); OwnEncoder();
+                var stdout=Encoder.StandardOutput.ReadToEndAsync(); var stderr=Encoder.StandardError.ReadToEndAsync();
+                if(!Encoder.WaitForExit(8000)) { Encoder.Kill(); Encoder.WaitForExit(2000); diagnostics="probe timed out"; return false; }
+                diagnostics="exit " + Encoder.ExitCode + ": " + stderr.Result;
+                if(diagnostics.Length>2048) diagnostics=diagnostics.Substring(diagnostics.Length-2048);
+                return Encoder.ExitCode==0;
+            } finally {
+                try { if(!Encoder.HasExited) Encoder.Kill(); } catch {}
+                Encoder.Dispose(); Encoder=null;
+                if(EncoderJob!=IntPtr.Zero) { CloseHandle(EncoderJob); EncoderJob=IntPtr.Zero; }
+            }
+        }
         static int MonitorIndex;
-        public static void Run(int port, string token, string ffmpeg, int monitor, int fps, int bitrate, int maxSize, bool readOnly, string readyPath) {
-            if (port<1024 || port>65535 || token.Length!=64 || fps<1 || fps>120 || bitrate<100000 || bitrate>100000000 || maxSize<64 || maxSize>8192) throw new ArgumentException("Invalid configuration");
-            SetProcessDPIAware(); EnsureDesktop();
+        public static void Run(int port, string token, string ffmpeg, int monitor, double fps, int bitrate, int maxSize, bool readOnly, string readyPath) {
+            if (port<1024 || port>65535 || token.Length!=64 || Double.IsNaN(fps) || Double.IsInfinity(fps) || fps<0 || fps>240 || bitrate<0 || maxSize<0 || maxSize>65535) throw new ArgumentException("Invalid configuration");
+            SetProcessDPIAware(); SetErrorMode(0x0002); EnsureDesktop();
             if(Process.GetCurrentProcess().SessionId==0) throw new InvalidOperationException("DESKTOP_UNAVAILABLE: Session 0 is not a user desktop");
             var screens=PhysicalMonitors();
             if (monitor<0 || monitor>=screens.Length) throw new ArgumentException("MONITOR_UNAVAILABLE");
@@ -174,20 +191,38 @@ namespace WdbScrcpy {
                 client.NoDelay=true; client.SendTimeout=10000; client.ReceiveTimeout=10000; Stream=client.GetStream();
                 var auth=ReadMessage();
                 if ((string)auth["type"]!="auth" || (string)auth["token"]!=token || Convert.ToInt32(auth["version"])!=1) throw new InvalidDataException("Authentication failed");
-                double scale=Math.Min(1.0,(double)maxSize/Math.Max(Bounds.Width,Bounds.Height));
+                if (fps == 0) fps = 60; // No user cap; capture at the desktop refresh cadence.
+                if (bitrate == 0) bitrate = 8000000;
+                double scale=maxSize == 0 ? 1.0 : Math.Min(1.0,(double)maxSize/Math.Max(Bounds.Width,Bounds.Height));
                 int width=Math.Max(2,((int)(Bounds.Width*scale)/2)*2), height=Math.Max(2,((int)(Bounds.Height*scale)/2)*2);
-                string args=String.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "-hide_banner -loglevel warning -f gdigrab -framerate {0} -draw_mouse 1 -offset_x {1} -offset_y {2} -video_size {3}x{4} -i desktop -an -vf scale={5}:{6} -c:v libx264 -profile:v baseline -level:v 5.2 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -b:v {7} -g {0} -bf 0 -movflags +frag_keyframe+empty_moov+default_base_moof -frag_duration 50000 -f mp4 pipe:1",
-                    fps,Bounds.X,Bounds.Y,Bounds.Width,Bounds.Height,width,height,bitrate);
+                if(width>8192 || height>8192) throw new InvalidOperationException("Unsupported capture dimensions; use --max-size");
+                string prefix=String.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "-hide_banner -loglevel warning -f lavfi -i \"ddagrab=output_idx={0}:framerate={1}:dup_frames=0,scale_d3d11=width={2}:height={3}:format=nv12,hwdownload,format=nv12\" -an -c:v h264_mf -flags +low_delay -rate_control cbr -scenario display_remoting -b:v {4} -g {5} -bf 0",
+                    monitor,fps,width,height,bitrate,Math.Max(1,(int)Math.Ceiling(fps)));
+                string backend="media-foundation-hardware", probeError;
+                bool hardware=ProbeEncoder(ffmpeg,prefix.Replace(":dup_frames=0",":dup_frames=1")+" -hw_encoding 1 -frames:v 4 -f null -",out probeError);
+                if(!hardware) {
+                    Console.Error.WriteLine("Hardware encoder unavailable: " + probeError + "; checking system software encoder");
+                    backend="media-foundation-software";
+                    if(!ProbeEncoder(ffmpeg,prefix.Replace(":dup_frames=0",":dup_frames=1")+" -hw_encoding 0 -frames:v 4 -f null -",out probeError)) throw new InvalidOperationException("ENCODER_UNAVAILABLE: " + probeError);
+                }
+                string args=prefix+(hardware?" -hw_encoding 1":" -hw_encoding 0")+" -fps_mode passthrough -movflags +frag_keyframe+empty_moov+default_base_moof -frag_duration 33333 -flush_packets 1 -progress pipe:2 -stats_period 1 -f mp4 pipe:1";
                 Encoder=new Process { StartInfo=new ProcessStartInfo(ffmpeg,args) { UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,RedirectStandardInput=true } };
-                string diagnostics=""; Encoder.ErrorDataReceived+=(s,e)=>{ if(e.Data!=null) lock(WriteLock) { diagnostics=e.Data.Length>2048 ? e.Data.Substring(0,2048) : e.Data; } };
+                string diagnostics="";
+                Encoder.ErrorDataReceived+=(s,e)=>{
+                    if(e.Data==null) return;
+                    long count;
+                    if(e.Data.StartsWith("frame=") && Int64.TryParse(e.Data.Substring(6),out count)) Interlocked.Exchange(ref EncodedFrames,count);
+                    else if(!e.Data.Contains("=")) lock(WriteLock) { diagnostics=e.Data.Length>2048 ? e.Data.Substring(0,2048) : e.Data; }
+                };
                 Encoder.Start(); OwnEncoder(); Encoder.BeginErrorReadLine();
-                SendJson(1,new { version=1, codec="h264", mime="video/mp4; codecs=\"avc1.42C034\"", width=width,height=height,fps=fps,monitor=monitor,
+                SendJson(1,new { version=1, codec="h264", capture="desktop-duplication", scaling="direct3d11", encoder=backend, width=width,height=height,fps=fps,monitor=monitor,
                     bounds=new { x=Bounds.X,y=Bounds.Y,width=Bounds.Width,height=Bounds.Height },
                     capabilities=new { video=true, keyboard=!readOnly,mouse=!readOnly,text=!readOnly,audio=false,clipboard=false,touch=false,gamepad=false,virtualDisplay=false } });
                 Running=true; LastPing=Stopwatch.GetTimestamp(); long start=LastPing;
                 timer=new Timer(s=>{
                     long now=Stopwatch.GetTimestamp();
+                    try { SendJson(5,new { encodedFrames=Interlocked.Read(ref EncodedFrames),elapsedMs=(long)((now-start)*1000.0/Stopwatch.Frequency) }); } catch { Running=false; try { client.Close(); } catch {} try { if(!Encoder.HasExited) Encoder.Kill(); } catch {} }
                     if ((now-Interlocked.Read(ref LastPing))/(double)Stopwatch.Frequency>15 || (now-start)/(double)Stopwatch.Frequency>3600) {
                         Running=false; try { client.Close(); } catch {} try { if(!Encoder.HasExited) Encoder.Kill(); } catch {}
                     }

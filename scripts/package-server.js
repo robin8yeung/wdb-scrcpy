@@ -1,0 +1,35 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { bundleWindows, hash } = require('./package-client');
+const root = path.resolve(__dirname, '..'), version = require('../package.json').version;
+if (process.platform !== 'win32') throw new Error('Build the Windows server on Windows');
+const output = path.join(root, 'resources/server');
+const stage = path.join(root, '.runtime/server-stage');
+const sdk = path.join(root, '.runtime/server-deps/dest/wdb-scrcpy-server-sdk');
+fs.rmSync(stage, { recursive: true, force: true }); fs.mkdirSync(stage, { recursive: true }); fs.mkdirSync(output, { recursive: true });
+function run(exe, args) {
+  const r = spawnSync(exe, args, { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout + r.stderr + (r.error?.message || '')).slice(-4000));
+  return r.stdout;
+}
+const compiler = path.join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe');
+run(compiler, ['/nologo', '/optimize+', '/platform:x64', '/target:exe', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/win32icon:' + path.join(root, 'assets/icons/app.ico'), '/out:' + path.join(stage, 'WdbScrcpyAgent.exe'), path.join(root, 'agent/DesktopAgent.cs'), path.join(root, 'agent/AgentHost.cs')]);
+fs.copyFileSync(path.join(sdk, 'bin/ffmpeg.exe'), path.join(stage, 'ffmpeg.exe'));
+bundleWindows(path.join(stage, 'ffmpeg.exe'), sdk, stage);
+const pins = require('../packaging/dependencies.json');
+const ff = run(path.join(stage, 'ffmpeg.exe'), ['-hide_banner', '-version']);
+if (!ff.includes('ffmpeg version ' + pins.serverFfmpeg.version) || ff.includes('--enable-gpl') || ff.includes('--enable-nonfree')) throw new Error('Unexpected server FFmpeg build');
+fs.copyFileSync(path.join(root, '.runtime/server-deps/ffmpeg-' + pins.serverFfmpeg.version + '/COPYING.LGPLv2.1'), path.join(stage, 'FFmpeg-LGPL-2.1.txt'));
+fs.copyFileSync(path.join(root, 'LICENSE'), path.join(stage, 'LICENSE'));
+const files = fs.readdirSync(stage).sort().map(name => ({ path: name, sha256: hash(path.join(stage, name)) }));
+const archive = 'wdb-scrcpy-server-' + version + '-win32-x64.zip';
+const destination = path.join(output, archive); fs.rmSync(destination, { force: true });
+const quote = value => "'" + value.replaceAll("'", "''") + "'";
+run('powershell.exe', ['-NoProfile', '-Command', `Compress-Archive -Path ${quote(stage + '/*')} -DestinationPath ${quote(destination)}`]);
+const sha256 = hash(destination);
+fs.writeFileSync(path.join(output, 'server.json'), JSON.stringify({ schema: 1, version, archive, sha256, id: version + '-' + sha256.slice(0, 16), files }, null, 2));
+fs.copyFileSync(path.join(root, '.runtime/release-cache', pins.serverFfmpeg.file), path.join(output, pins.serverFfmpeg.file));
+fs.copyFileSync(path.join(root, 'packaging/patches/ffmpeg-d3d11-scale.patch'), path.join(output, 'ffmpeg-d3d11-scale.patch'));
+console.log(JSON.stringify({ archive, sha256, files: files.length }));
