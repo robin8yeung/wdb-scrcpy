@@ -42,6 +42,7 @@ namespace WdbScrcpy {
                 return monitors.ToArray();
             } finally { if(previous!=IntPtr.Zero) SetThreadDpiAwarenessContext(previous); }
         }
+        [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint mapType);
         [DllImport("user32.dll", SetLastError=true)] static extern uint SendInput(uint count, INPUT[] inputs, int size);
         [DllImport("user32.dll", SetLastError=true)] static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
         [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr desktop);
@@ -104,7 +105,7 @@ namespace WdbScrcpy {
         }
         static bool Extended(ushort vk) { return (vk >= 0x21 && vk <= 0x2e) || vk == 0xa3 || vk == 0xa5 || vk == 0x5b || vk == 0x5c; }
         static void Key(ushort vk, bool down) {
-            Inject(new INPUT { type=1, data=new UNION { key=new KEY { vk=vk, flags=(down ? 0u : 2u) | (Extended(vk) ? 1u : 0u) } } });
+            Inject(new INPUT { type=1, data=new UNION { key=new KEY { vk=vk, scan=(ushort)(MapVirtualKey(vk,4)&0xff), flags=(down ? 0u : 2u) | (Extended(vk) ? 1u : 0u) } } });
         }
         static void Button(int button, bool down) {
             uint[] downs = { 2, 32, 8, 128, 128 }; uint[] ups = { 4, 64, 16, 256, 256 };
@@ -172,6 +173,14 @@ namespace WdbScrcpy {
                 if(EncoderJob!=IntPtr.Zero) { CloseHandle(EncoderJob); EncoderJob=IntPtr.Zero; }
             }
         }
+        static bool ProbeQuickSync(string ffmpeg,ref string prefix,out string diagnostics) {
+            string original=prefix; diagnostics="";
+            foreach(int mode in new int[] {1,0}) {
+                string candidate=original+" -low_power "+mode;
+                if(ProbeEncoder(ffmpeg,candidate.Replace(":dup_frames=0",":dup_frames=1")+" -frames:v 4 -f null -",out diagnostics)) { prefix=candidate; return true; }
+            }
+            return false;
+        }
         [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct MONITORINFOEX {
             public int size; public RECT monitor,work; public uint flags;
             [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string device;
@@ -229,17 +238,17 @@ namespace WdbScrcpy {
                 string prefix=source+String.Format(System.Globalization.CultureInfo.InvariantCulture,
                     ",hwmap=derive_device=qsv,format=qsv,vpp_qsv=w={0}:h={1}:format=nv12:async_depth=1\"",width,height)+qsvOptions;
                 string backend="quick-sync-vpp", scaler="quick-sync", probeError;
-                bool found=ProbeEncoder(ffmpeg,prefix.Replace(":dup_frames=0",":dup_frames=1")+" -frames:v 4 -f null -",out probeError);
+                bool found=ProbeQuickSync(ffmpeg,ref prefix,out probeError);
                 if(!found) {
                     Console.Error.WriteLine("Quick Sync scaling unavailable: "+probeError);
                     prefix=capture+",hwmap=derive_device=qsv,format=qsv\""+qsvOptions;
                     backend="quick-sync-gpu"; scaler="direct3d11";
-                    found=ProbeEncoder(ffmpeg,prefix.Replace(":dup_frames=0",":dup_frames=1")+" -frames:v 4 -f null -",out probeError);
+                    found=ProbeQuickSync(ffmpeg,ref prefix,out probeError);
                 }
                 if(!found) {
                     Console.Error.WriteLine("Quick Sync GPU mapping unavailable: "+probeError);
                     prefix=capture+",hwdownload,format=nv12\""+qsvOptions; backend="quick-sync";
-                    found=ProbeEncoder(ffmpeg,prefix.Replace(":dup_frames=0",":dup_frames=1")+" -frames:v 4 -f null -",out probeError);
+                    found=ProbeQuickSync(ffmpeg,ref prefix,out probeError);
                 }
                 if(!found) {
                     string mf=capture+",hwdownload,format=nv12\" -an -c:v h264_mf -flags +low_delay -rate_control cbr -scenario display_remoting"+rate;
@@ -262,7 +271,7 @@ namespace WdbScrcpy {
                     else if(!e.Data.Contains("=")) lock(WriteLock) { diagnostics=e.Data.Length>2048 ? e.Data.Substring(0,2048) : e.Data; }
                 };
                 Encoder.Start(); OwnEncoder(); Encoder.BeginErrorReadLine();
-                SendJson(1,new { version=1, codec="h264", container="nut", capture="desktop-duplication", scaling=scaler, encoder=backend, width=width,height=height,fps=fps,monitor=monitor,
+                SendJson(1,new { version=1, codec="h264", container="nut", capture="desktop-duplication", scaling=scaler, encoder=backend, lowPower=prefix.Contains("-low_power 1"), width=width,height=height,fps=fps,monitor=monitor,
                     bounds=new { x=Bounds.X,y=Bounds.Y,width=Bounds.Width,height=Bounds.Height },
                     capabilities=new { video=true, keyboard=!readOnly,mouse=!readOnly,text=!readOnly,audio=false,clipboard=false,touch=false,gamepad=false,virtualDisplay=false } });
                 Running=true; LastPing=Stopwatch.GetTimestamp(); long start=LastPing;

@@ -137,6 +137,7 @@ async function main() {
     for (const source of [pins.ffmpeg, pins.sdl2]) copy(path.join(cache, source.file), path.join(dist, source.file));
     copy(path.join(root, 'resources/server', pins.libvpl.file), path.join(dist, pins.libvpl.file));
     copy(path.join(root, 'resources/server', pins.serverFfmpeg.file), path.join(dist, pins.serverFfmpeg.file));
+    copy(path.join(root, 'packaging/patches/ffmpeg-d3d11-render-target-pool.patch'), path.join(dist, 'ffmpeg-d3d11-render-target-pool.patch'));
     copy(path.join(root, 'packaging/patches/ffmpeg-ddagrab-single-copy.patch'), path.join(dist, 'ffmpeg-ddagrab-single-copy.patch'));
     copy(path.join(root, 'packaging/patches/libvpl-mingw-crt.patch'), path.join(dist, 'libvpl-mingw-crt.patch'));
     copy(path.join(root, 'packaging/patches/ffmpeg-d3d11-scale.patch'), path.join(dist, 'ffmpeg-d3d11-scale.patch'));

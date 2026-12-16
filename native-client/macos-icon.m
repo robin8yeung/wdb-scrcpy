@@ -14,6 +14,8 @@
 static WdbAboutController *aboutController;
 void wdb_apply_app_icon(void) {
     @autoreleasepool {
+        [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+        [NSApp activateIgnoringOtherApps:YES];
         NSString *path = [[NSBundle mainBundle] pathForResource:@"app" ofType:@"icns"];
         NSImage *icon = [[NSImage alloc] initWithContentsOfFile:path];
         if (!icon) return;

@@ -34,6 +34,8 @@ cd "$WORK/ffmpeg-$(read_pin version)"
 # output; Media Foundation receives CPU NV12 frames, so only render binding is needed.
 patch --forward -p1 < "$ROOT/packaging/patches/ffmpeg-d3d11-scale.patch"
 patch --forward -p1 < "$ROOT/packaging/patches/ffmpeg-ddagrab-single-copy.patch"
+# QSV render targets require individual textures on older Intel drivers.
+patch --forward -p1 < "$ROOT/packaging/patches/ffmpeg-d3d11-render-target-pool.patch"
 ./configure --prefix=/wdb-scrcpy-server-sdk --target-os=mingw32 --arch=x86_64 --cc=gcc \
   --disable-everything --disable-autodetect --disable-doc --disable-debug \
   --disable-gpl --disable-nonfree --disable-version3 --enable-shared --disable-static \

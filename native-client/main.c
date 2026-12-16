@@ -241,6 +241,15 @@ int main(int argc,char **argv) {
     s.mutex=SDL_CreateMutex();
     if (!s.mutex) { SDL_Quit(); return 1; }
     if (s.decode_only) { emit("{\"event\":\"decoder-ready\"}"); int result=decode(&s); printf("{\"event\":\"decoded\",\"frames\":%d}\n",SDL_AtomicGet(&s.frames)); SDL_DestroyMutex(s.mutex); SDL_Quit(); return result; }
+#if defined(__APPLE__) || defined(_WIN32)
+    const char *driver=SDL_GetCurrentVideoDriver();
+#ifdef __APPLE__
+    const char *expected_driver="cocoa";
+#else
+    const char *expected_driver="windows";
+#endif
+    if(!driver || strcmp(driver,expected_driver)) { fprintf(stderr,"Native window backend required: expected %s, got %s\n",expected_driver,driver?driver:"none"); SDL_DestroyMutex(s.mutex); SDL_Quit(); return 1; }
+#endif
     SDL_Rect usable; if (SDL_GetDisplayUsableBounds(0,&usable)<0) { usable.w=1600; usable.h=1000; }
     double factor=fmin(1,fmin((double)usable.w*.8/s.width,(double)usable.h*.8/s.height));
     int w=window_width ? window_width : (int)(s.width*factor), h=window_height ? window_height : (int)(s.height*factor);
@@ -316,7 +325,7 @@ int main(int argc,char **argv) {
             }
             if (!texture || SDL_UpdateYUVTexture(texture,NULL,next->data[0],next->linesize[0],next->data[1],next->linesize[1],next->data[2],next->linesize[2])<0) { fprintf(stderr,"SDL texture: %s\n",SDL_GetError()); SDL_AtomicSet(&s.failed,1); running=0; }
             av_frame_free(&next);
-            if (!ready && texture) { printf("{\"event\":\"ready\",\"width\":%d,\"height\":%d}\n",tw,th); fflush(stdout); ready=1; }
+            if (!ready && texture) { printf("{\"event\":\"ready\",\"width\":%d,\"height\":%d,\"driver\":\"%s\"}\n",tw,th,SDL_GetCurrentVideoDriver()); fflush(stdout); ready=1; }
             if(texture) {
                 int rw,rh; SDL_GetRendererOutputSize(renderer,&rw,&rh); SDL_Rect dest=fitted(rw,rh,tw,th);
                 SDL_RenderClear(renderer); SDL_RenderCopy(renderer,texture,NULL,&dest); SDL_RenderPresent(renderer); rendered++;

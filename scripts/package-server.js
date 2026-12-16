@@ -25,13 +25,16 @@ fs.copyFileSync(path.join(root, '.runtime/server-deps/ffmpeg-' + pins.serverFfmp
 fs.copyFileSync(path.join(root, '.runtime/server-deps/libvpl-' + pins.libvpl.version + '/LICENSE'), path.join(stage, 'Intel-VPL-LICENSE.txt'));
 fs.copyFileSync(path.join(root, '.runtime/server-deps/libvpl-' + pins.libvpl.version + '/third-party-programs.txt'), path.join(stage, 'Intel-VPL-third-party-programs.txt'));
 fs.copyFileSync(path.join(root, 'LICENSE'), path.join(stage, 'LICENSE'));
+const inputNames = ['agent/DesktopAgent.cs', 'agent/AgentHost.cs', 'scripts/build-server-deps.sh', 'scripts/package-server.js', 'packaging/dependencies.json', ...fs.readdirSync(path.join(root, 'packaging/patches')).sort().map(name => 'packaging/patches/' + name)];
+const source = { commit: run('git', ['rev-parse', 'HEAD']).trim(), inputs: Object.fromEntries(inputNames.map(name => [name, hash(path.join(root, name))])) };
+fs.writeFileSync(path.join(stage, 'BUILD-INFO.json'), JSON.stringify({ version, source, ffmpeg: pins.serverFfmpeg.version, vpl: pins.libvpl.version }, null, 2));
 const files = fs.readdirSync(stage).sort().map(name => ({ path: name, sha256: hash(path.join(stage, name)) }));
 const archive = 'wdb-scrcpy-server-' + version + '-win32-x64.zip';
 const destination = path.join(output, archive); fs.rmSync(destination, { force: true });
 const quote = value => "'" + value.replaceAll("'", "''") + "'";
 run('powershell.exe', ['-NoProfile', '-Command', `Compress-Archive -Path ${quote(stage + '/*')} -DestinationPath ${quote(destination)}`]);
 const sha256 = hash(destination);
-fs.writeFileSync(path.join(output, 'server.json'), JSON.stringify({ schema: 1, version, archive, sha256, id: version + '-' + sha256.slice(0, 16), files }, null, 2));
+fs.writeFileSync(path.join(output, 'server.json'), JSON.stringify({ schema: 1, version, archive, sha256, id: version + '-' + sha256.slice(0, 16), source, files }, null, 2));
 fs.copyFileSync(path.join(root, '.runtime/release-cache', pins.serverFfmpeg.file), path.join(output, pins.serverFfmpeg.file));
 fs.copyFileSync(path.join(root, '.runtime/release-cache', pins.libvpl.file), path.join(output, pins.libvpl.file));
 fs.copyFileSync(path.join(root, 'packaging/patches/ffmpeg-d3d11-scale.patch'), path.join(output, 'ffmpeg-d3d11-scale.patch'));
@@ -40,3 +43,5 @@ console.log(JSON.stringify({ archive, sha256, files: files.length }));
 fs.copyFileSync(path.join(root, 'packaging/patches/libvpl-mingw-crt.patch'), path.join(output, 'libvpl-mingw-crt.patch'));
 
 fs.copyFileSync(path.join(root, 'packaging/patches/ffmpeg-ddagrab-single-copy.patch'), path.join(output, 'ffmpeg-ddagrab-single-copy.patch'));
+
+fs.copyFileSync(path.join(root, 'packaging/patches/ffmpeg-d3d11-render-target-pool.patch'), path.join(output, 'ffmpeg-d3d11-render-target-pool.patch'));
