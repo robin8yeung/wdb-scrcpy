@@ -43,7 +43,7 @@ test('shutdown during asynchronous deployment waits and removes only its own dir
     if (args.includes('--script') && args[2].startsWith('$p=')) { unblock(); return pending.promise; }
     return {};
   } };
-  const session = new Session({}, wdb);
+  const session = new Session({ device: 'fixture' }, wdb);
   const prepare = session.prepare(); await created;
   const failure = assert.rejects(prepare, /closed during startup/);
   const closing = session.close();
@@ -54,7 +54,7 @@ test('shutdown during asynchronous deployment waits and removes only its own dir
 });
 test('invalid remote deployment paths are never used for recursive cleanup', async () => {
   const calls = [];
-  const session = new Session({}, { async run(args) {
+  const session = new Session({ device: 'fixture' }, { async run(args) {
     calls.push(args);
     if (args[0] === 'info') return { streaming: { version: 1, tcpForward: true }, desktop: { available: true } };
     return { data: { exitCode: 0, stdout: JSON.stringify({ directory: 'C:\\Users\\Test\\wdb-scrcpy\\..' }) } };
@@ -65,21 +65,38 @@ test('invalid remote deployment paths are never used for recursive cleanup', asy
 test('deployment waits on a separate readiness-file task and never assumes live helper stdout', async () => {
   const calls = [], directory = 'C:\\Users\\Test\\AppData\\Local\\wdb-scrcpy\\0123456789abcdef0123456789abcdef';
   let closed = 0;
-  const session = new Session({ fps: 30, bitrate: 8000000, maxSize: 1920, monitor: 0 }, {
+  const session = new Session({ device: 'fixture', fps: 30, bitrate: 8000000, maxSize: 1920, monitor: 0 }, {
     async run(args) {
       calls.push(args);
       if (args[0] === 'info') return { streaming: { version: 1, tcpForward: true }, desktop: { available: true } };
       if (args[0] === 'push' || args[0] === 'task') return {};
       if (args.includes('--detach')) return { id: 'fixture-task' };
       if (args[2].startsWith('$p=')) return { data: { exitCode: 0, stdout: JSON.stringify({ directory }) } };
+      if (args[2].includes('@{compatible=')) return { data: { exitCode: 0, stdout: '{\"compatible\":false}' } };
+      if (args[2].includes('ExtractToDirectory')) return { data: { exitCode: 0, stdout: 'WDB_SCRCPY_DEPLOYED' } };
       if (args[2].startsWith('$deadline=')) return { data: { exitCode: 0, stdout: 'WDB_SCRCPY_READY\r\n' } };
       return {};
     },
     async forward(port) { assert.equal(port, session.remotePort); return { host: '127.0.0.1', port: 10000, close: async () => { closed++; } }; }
-  });
+  }, { archive: '/fixture/server.zip', bytes: 1024, manifest: { version: '0.1.0', id: '0.1.0-0123456789abcdef', sha256: '0'.repeat(64), files: [] } });
   await session.prepare();
-  assert.equal(calls.filter(args => args[0] === 'push').length, 3);
+  assert.equal(calls.filter(args => args[0] === 'push').length, 2);
   assert.ok(calls.some(args => args[0] === 'shell' && args[2].includes('Test-Path -LiteralPath') && args[2].includes('session.json.ready')));
   assert.equal(calls.some(args => args[0] === 'task' && args[1] === 'output'), false);
   await session.close(); assert.equal(closed, 1);
+});
+test('bare startup selects the only connected WDB device, ignoring saved offline devices', async () => {
+  const wdb = { options: {}, async run(args) {
+    if (args[0] === 'devices') return [{ deviceId: 'offline', connected: false }, { deviceId: 'unique', connected: true }];
+    assert.equal(this.options.device, 'unique');
+    throw new Error('selection observed before deployment');
+  } };
+  await assert.rejects(new Session({}, wdb).prepare(), /selection observed/);
+});
+test('bare startup rejects zero or multiple connections before deploying anything', async () => {
+  for (const devices of [[], [{ deviceId: 'a', connected: true }, { deviceId: 'b', connected: true }]]) {
+    let calls = 0;
+    await assert.rejects(new Session({}, { async run(args) { calls++; assert.deepEqual(args, ['devices']); return devices; } }).prepare(), /No connected|More than one/);
+    assert.equal(calls, 1);
+  }
 });

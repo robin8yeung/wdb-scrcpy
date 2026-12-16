@@ -8,7 +8,8 @@ const { validateControl } = require('./protocol');
 function resolveNative(options = {}) {
   const executable = process.platform === 'win32' ? 'wdb-scrcpy-viewer.exe' : 'wdb-scrcpy-viewer';
   const root = path.resolve(__dirname, '..');
-  const candidates = options.nativeBinary ? [path.resolve(options.nativeBinary)] : [
+  const override = process.env.WDB_SCRCPY_NATIVE_BINARY;
+  const candidates = override ? [path.resolve(override)] : [
     ...(process.platform === 'darwin' ? [path.join(root, 'native', process.platform + '-' + process.arch, 'wdb-scrcpy-viewer.app/Contents/MacOS/wdb-scrcpy-viewer')] : []),
     path.join(root, 'native', process.platform + '-' + process.arch, executable),
     path.join(root, 'dist/native', process.platform + '-' + process.arch, executable),

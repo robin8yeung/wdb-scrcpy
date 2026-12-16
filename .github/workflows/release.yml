@@ -10,7 +10,10 @@ concurrency:
   group: native-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  server:
+    uses: ./.github/workflows/server.yml
   client:
+    needs: server
     strategy:
       fail-fast: false
       matrix:
@@ -31,6 +34,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24.15.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: windows-server
+          path: resources/server
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c
         if: runner.os == 'Windows'
         with:
@@ -89,7 +96,7 @@ jobs:
           if [ "$SDK_CACHED" != true ]; then bash scripts/build-release-deps.sh; touch .runtime/release-deps/sdk.complete; fi
           export WDB_SCRCPY_SDK="$(cygpath -m "$PWD/.runtime/release-deps/x64/dest/wdb-scrcpy-sdk")"
           npm run build:native
-          node --test tests/cli-entry.test.js tests/protocol.test.js tests/wdb.test.js tests/native-viewer.test.js tests/lifecycle.test.js
+          npm test
           npm run test:native
           npm run check
           npm run package:client

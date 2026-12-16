@@ -8,7 +8,7 @@ wdb-scrcpy CLI（Node）
     │    配对 / TLS / 普通用户 shell / push / task / forward
     │      ↓ 官方 Windows WDB（不修改）
     │    独立普通用户桌面端（C# / .NET Framework）
-    │      ├─ FFmpeg gdigrab → H.264 fragmented MP4
+    │      ├─ FFmpeg Desktop Duplication → D3D11 缩放 → Media Foundation → H.264 fMP4
     │      └─ Windows SendInput / Unicode / 物理坐标
     │
     └─ 标准管道 ↔ SDL / FFmpeg 原生窗口
@@ -22,19 +22,19 @@ CLI 启动独立原生窗口，不启动浏览器或本机 Web 服务。窗口�
 
 ## 进程与资源
 
-CLI 持有官方 WDB 进程、forward、桌面 TCP、原生子进程和媒体管道。原生窗口关闭时发送 release/stop，CLI 停止输入并关闭本次桌面端、编码器、转发及临时目录；Ctrl+C 同样回收。没有输入自动重放。原生端解码线程只保留最新待显示帧；压缩媒体写入队列上限 4 MiB，控制队列上限 64 KiB，超限明确断开，不丢任意压缩字节后继续解码。
+CLI 通过父管道租约监督官方 WDB forward 子进程；父进程异常死亡时，EOF 触发回收。CLI 持有官方 WDB 进程、forward、桌面 TCP、原生子进程和媒体管道。原生窗口关闭时发送 release/stop，CLI 停止输入并关闭本次桌面端、编码器、转发及临时目录；Ctrl+C 同样回收。没有输入自动重放。原生端解码线程只保留最新待显示帧；压缩媒体写入队列上限 4 MiB，控制队列上限 64 KiB，超限明确断开，不丢任意压缩字节后继续解码。
 
 桌面端通过普通用户 shell 启动，不使用 SYSTEM。官方 WDB 负责外部认证/TLS，独立桌面端仅监听 loopback，另验证每会话随机令牌。编码进程归属 kill-on-close Job。源显示器采用 Per-monitor V2 线程上下文读取原生物理矩形，以 SetPhysicalCursorPos 映射输入，防止高 DPI 虚拟化导致画面与点击错位。混合 DPI 多屏、布局变化和安全桌面仍需专门验收。
 
 ## 桌面协议 v1
 
-4 字节大端长度（含类型字节）+ 1 字节类型 + payload。1=hello JSON，2=视频字节，3=控制 JSON，4=错误 JSON；payload 最大 1 MiB。视频块保持 MP4 字节顺序，不假设 TCP 分块是视频帧。客户端首帧控制验证单次令牌和版本；服务端报告图像尺寸、物理源矩形、codec 和能力。
+4 字节大端长度（含类型字节）+ 1 字节类型 + payload。1=hello JSON，2=视频字节，3=控制 JSON，4=错误 JSON，5=服务端帧统计 JSON；payload 最大 1 MiB。视频块保持 MP4 字节顺序，不假设 TCP 分块是视频帧。客户端首帧控制验证单次令牌和版本；服务端报告图像尺寸、物理源矩形、codec 和能力。
 
 控制包括 0..1 归一化 pointer、button、SDL scancode 映射到稳定命名的 key、UTF-16 Unicode text、release、ping 和 stop。无任意命令执行消息。Mac Command 组合键映射为 Ctrl，单独 Command 对应 Windows 键；粘贴先释放远端修饰键再注入本机剪贴板文本，延迟 Command 处理以避免误开 Windows 开始菜单。该状态机有独立原生回归；真实中文落点通过 Windows 侧对 PID 已验证的测试记事本控件执行只读 WM_GETTEXT 精确确认。
 
 ## 图标
 
-保留用户原始 PNG，生成 ICO / ICNS / RGBA。Windows RC 引用 ICO，macOS App bundle 的 CFBundleIconFile 引用 ICNS，SDL 窗口引用 RGBA。转换不重新绘制图案。Mac 原生 About 面板已实际显示该图标。
+应用使用重新生成的蓝色开窗图形。PNG 母版保留透明度，导出 ICO / ICNS / 128px RGBA；Windows 安装器与窗口、macOS App bundle、SDL 窗口、README 均使用同一母版。
 
 ## 后续依赖顺序
 
@@ -46,3 +46,7 @@ CLI 持有官方 WDB 进程、forward、桌面 TCP、原生子进程和媒体管
 6. 完整选项级审计、预编译包、离线依赖、许可、哈希及签名。
 
 相邻 WDB 的未提交 screen 实现仍保留，只作参考；本产品没有引入其修改的流协议或未验证 COM 编码实现。
+
+## 远端部署
+
+每个平台发行包包含同一份预编译 Windows 桌面端（EXE、编码器和 LGPL 动态库）。使用本地版本清单验证归档 SHA-256，并通过 WDB shell 校验远端关键文件。缺失时以 push 上传、解压到会话私有目录，验证后原子移动到带内容哈希的缓存目录；兼容缓存可复用。每个会话的 token、配置和就绪文件置于独立 GUID 目录，结束后删除。

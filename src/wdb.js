@@ -14,24 +14,33 @@ function cliPath() {
 function psQuote(value) { return "'" + String(value).replaceAll("'", "''") + "'"; }
 class Wdb {
   constructor(options = {}, runner = spawn) { this.options = options; this.spawn = runner; }
-  process(args) {
+  process(args, supervise = false) {
     const global = [];
     if (this.options.device) global.push('--device', this.options.device);
     if (this.options.config) global.push('--config', this.options.config);
-    return this.spawn(process.execPath, [cliPath(), ...global, ...args, '--json'], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const bounded = [...args];
+    if (!bounded.includes('--reconnect-timeout')) bounded.push('--reconnect-timeout', '0');
+    if (!bounded.includes('--request-timeout')) bounded.push('--request-timeout', '15000');
+    const argv = [cliPath(), ...global, ...bounded, '--json'];
+    if (supervise) argv.unshift(path.join(__dirname, 'wdb-forward-host.js'));
+    return this.spawn(process.execPath, argv, { stdio: [supervise ? 'pipe' : 'ignore', 'pipe', 'pipe'], windowsHide: true });
   }
-  async run(args) {
+  async run(args, { timeout = 120000, signal } = {}) {
+    if (signal?.aborted) throw new Error('Session was closed during startup');
     const child = this.process(args);
     return new Promise((resolve, reject) => {
       let stdout = '', stderr = '', overflow = false;
-      const timer = setTimeout(() => { child.kill(); reject(new Error('wdb wait timed out; inspect task outcome before retrying')); }, 120000);
+      const timer = setTimeout(() => { child.kill(); reject(new Error('wdb wait timed out; inspect task outcome before retrying')); }, timeout);
+      const abort = () => { child.kill(); reject(new Error('Session was closed during startup')); };
+      signal?.addEventListener('abort', abort, { once: true });
+      const clear = () => { clearTimeout(timer); signal?.removeEventListener('abort', abort); };
       for (const [stream, name] of [[child.stdout, 'stdout'], [child.stderr, 'stderr']]) stream.on('data', b => {
         if (name === 'stdout') stdout += b; else stderr += b;
         if (stdout.length + stderr.length > 4 * 1024 * 1024) { overflow = true; child.kill(); }
       });
-      child.once('error', e => { clearTimeout(timer); reject(e); });
+      child.once('error', e => { clear(); reject(e); });
       child.once('close', code => {
-        clearTimeout(timer);
+        clear();
         try {
           if (overflow) throw new Error('wdb output exceeded limit');
           const result = JSON.parse(stdout);
@@ -45,14 +54,14 @@ class Wdb {
     });
   }
   async forward(remotePort, onFailure) {
-    const child = this.process(['forward', 'tcp:0', `tcp:${remotePort}`]);
+    const child = this.process(['forward', 'tcp:0', `tcp:${remotePort}`], true);
     const lines = readline.createInterface({ input: child.stdout });
     let stopped = false, ready = false;
     child.stderr.resume();
     const exited = new Promise(resolve => child.once('close', resolve));
     const close = async () => {
       if (stopped) return exited;
-      stopped = true; child.kill('SIGINT');
+      stopped = true; child.stdin?.end(); child.kill('SIGINT');
       const killTimer = setTimeout(() => child.kill('SIGKILL'), 4000);
       await exited; clearTimeout(killTimer); lines.close();
     };

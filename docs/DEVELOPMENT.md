@@ -39,3 +39,18 @@ node scripts/smoke-install.js
 主分支 push/PR 构建三平台并上传 Actions artifacts。匹配 package.json 的 `v<version>` tag 在全部构建及安装自检通过后发布 Developer preview Release；不发布失败或缺平台的包。Release 同时包含第三方原始源码归档、精确构建脚本与 SHA256SUMS。
 
 发布新版本时同步 package.json、install.sh、install.ps1 的默认版本及 Release notes，使用新 tag，不覆盖已发布的同版本二进制。二进制的 BUILD-INFO.json 绑定实际源提交；不把后续 README 提交当成旧包的源码提交。
+
+## Windows 桌面端包
+
+远端使用预编译 .NET Framework 4.8 宿主，不在用户设备上编译源码。Windows CI 在 MSYS2 UCRT64 执行：
+
+```sh
+bash scripts/build-server-deps.sh
+node scripts/package-server.js
+```
+
+或运行 `Windows desktop server` workflow，取得 `windows-server` artifact，解压到 `resources/server/`，再打包客户端。该目录不提交二进制。所有客户端使用同一份 server.json/ZIP；开发 CLI 也要求该完整目录。
+
+桌面端使用固定 FFmpeg 9.0.3 LGPL 动态构建：Desktop Duplication、Direct3D11 缩放、Media Foundation。`packaging/patches/ffmpeg-d3d11-scale.patch` 移除旧驱动不支持的 VIDEO_ENCODER 纹理绑定；实际编码接收回读的 NV12。原始源码、补丁和构建脚本均随发行提供。客户端 FFmpeg 7.0.2 解码 SDK 独立固定，不与服务端动态库混用。
+
+`WDB_CONFIG`、`WDB_SCRCPY_NATIVE_BINARY` 是内部开发覆盖项；安装器离线自检入口为 `node bin/self-check.js`。公开命令只介绍远程桌面参数，定义见 CLI.md。

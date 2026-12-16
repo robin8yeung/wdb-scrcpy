@@ -172,6 +172,30 @@ namespace WdbScrcpy {
                 if(EncoderJob!=IntPtr.Zero) { CloseHandle(EncoderJob); EncoderJob=IntPtr.Zero; }
             }
         }
+        [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct MONITORINFOEX {
+            public int size; public RECT monitor,work; public uint flags;
+            [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string device;
+        }
+        [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool GetMonitorInfo(IntPtr monitor,ref MONITORINFOEX info);
+        [DllImport("gdi32.dll",CharSet=CharSet.Unicode)] static extern IntPtr CreateDC(string driver,string device,string output,IntPtr init);
+        [DllImport("gdi32.dll")] static extern int GetDeviceCaps(IntPtr dc,int index);
+        [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+        static int DesktopRefreshRate(int index) {
+            int current=0,rate=0;
+            MonitorCallback read=delegate(IntPtr monitor,IntPtr unused,ref RECT rectangle,IntPtr data) {
+                if(current++==index) {
+                    var info=new MONITORINFOEX { size=Marshal.SizeOf(typeof(MONITORINFOEX)) };
+                    if(GetMonitorInfo(monitor,ref info)) {
+                        IntPtr dc=CreateDC("DISPLAY",info.device,null,IntPtr.Zero);
+                        if(dc!=IntPtr.Zero) { try { rate=GetDeviceCaps(dc,116); } finally { DeleteDC(dc); } }
+                    }
+                }
+                return true;
+            };
+            EnumDisplayMonitors(IntPtr.Zero,IntPtr.Zero,read,IntPtr.Zero);
+            if(rate<2 || rate>240) throw new InvalidOperationException("Cannot determine desktop refresh rate; specify --max-fps");
+            return rate;
+        }
         static int MonitorIndex;
         public static void Run(int port, string token, string ffmpeg, int monitor, double fps, int bitrate, int maxSize, bool readOnly, string readyPath) {
             if (port<1024 || port>65535 || token.Length!=64 || Double.IsNaN(fps) || Double.IsInfinity(fps) || fps<0 || fps>240 || bitrate<0 || maxSize<0 || maxSize>65535) throw new ArgumentException("Invalid configuration");
@@ -191,7 +215,7 @@ namespace WdbScrcpy {
                 client.NoDelay=true; client.SendTimeout=10000; client.ReceiveTimeout=10000; Stream=client.GetStream();
                 var auth=ReadMessage();
                 if ((string)auth["type"]!="auth" || (string)auth["token"]!=token || Convert.ToInt32(auth["version"])!=1) throw new InvalidDataException("Authentication failed");
-                if (fps == 0) fps = 60; // No user cap; capture at the desktop refresh cadence.
+                if (fps == 0) fps = DesktopRefreshRate(monitor); // No user cap; capture at the desktop refresh cadence.
                 if (bitrate == 0) bitrate = 8000000;
                 double scale=maxSize == 0 ? 1.0 : Math.Min(1.0,(double)maxSize/Math.Max(Bounds.Width,Bounds.Height));
                 int width=Math.Max(2,((int)(Bounds.Width*scale)/2)*2), height=Math.Max(2,((int)(Bounds.Height*scale)/2)*2);
@@ -211,8 +235,8 @@ namespace WdbScrcpy {
                 string diagnostics="";
                 Encoder.ErrorDataReceived+=(s,e)=>{
                     if(e.Data==null) return;
-                    long count;
-                    if(e.Data.StartsWith("frame=") && Int64.TryParse(e.Data.Substring(6),out count)) Interlocked.Exchange(ref EncodedFrames,count);
+                    long frameCount;
+                    if(e.Data.StartsWith("frame=") && Int64.TryParse(e.Data.Substring(6),out frameCount)) Interlocked.Exchange(ref EncodedFrames,frameCount);
                     else if(!e.Data.Contains("=")) lock(WriteLock) { diagnostics=e.Data.Length>2048 ? e.Data.Substring(0,2048) : e.Data; }
                 };
                 Encoder.Start(); OwnEncoder(); Encoder.BeginErrorReadLine();

@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const { EventEmitter } = require('node:events');
 const net = require('node:net');
 const { Wdb, psQuote } = require('./wdb');
+const { loadServerBundle, deployServer } = require('./server-package');
 const { Decoder, TYPES, frame, validateControl } = require('./protocol');
 
 function taskResult(value) { const task = value?.task ?? value; return task?.data ?? task?.result ?? task; }
@@ -15,11 +16,12 @@ function shellResult(value) {
   return result.stdout;
 }
 class Session extends EventEmitter {
-  constructor(options, wdb = new Wdb(options)) {
-    super(); this.options = options; this.wdb = wdb;
+  constructor(options, wdb = new Wdb(options), bundle) {
+    super(); this.options = options; this.wdb = wdb; this.bundle = bundle;
     this.token = crypto.randomBytes(32).toString('hex');
     this.remotePort = crypto.randomInt(20000, 60000);
     this.on('failure', () => {});
+    this.abort = new AbortController();
   }
   async prepare() {
     this.preparing = this.prepareResources();
@@ -31,6 +33,19 @@ class Session extends EventEmitter {
   checkOpen() { if (this.closing) throw new Error('Session was closed during startup'); }
   async prepareResources() {
       this.checkOpen();
+      if (!this.options.device) {
+        const devices = await this.wdb.run(['devices']);
+        this.checkOpen();
+        if (!Array.isArray(devices)) throw new Error('Invalid official WDB device list');
+        const connected = devices.filter(device => device.connected === true && device.enabled !== false);
+        if (connected.length === 0) throw new Error('No connected WDB device. Connect with official wdb first.');
+        if (connected.length !== 1) throw new Error('More than one connected WDB device. Select one with -s/--serial.');
+        const device = connected[0].deviceId;
+        if (typeof device !== 'string' || !device) throw new Error('WDB did not identify the connected device');
+        this.options = { ...this.options, device };
+        this.wdb.options = { ...this.wdb.options, device };
+      }
+      this.emit('log', this.options.device ? 'Selecting WDB device ' + this.options.device : 'Selecting the connected WDB device…');
       const info = await this.wdb.run(['info']);
       this.checkOpen();
       if (info.streaming?.version !== 1 || info.streaming.tcpForward !== true) throw new Error('Official WDB server does not advertise TCP forwarding v1');
@@ -42,28 +57,17 @@ class Session extends EventEmitter {
       if (typeof directory !== 'string' || !/^[A-Za-z]:\\[^\0\r\n]*\\wdb-scrcpy\\[a-f0-9]{32}$/i.test(directory) || directory.split('\\').some(part => part === '..' || part === '.')) throw new Error('Invalid deployment directory');
       this.remoteDirectory = directory;
       this.checkOpen();
-      if (this.options.ffmpegBinary) {
-        const local = path.resolve(this.options.ffmpegBinary);
-        const stat = await fs.stat(local);
-        if (!stat.isFile() || stat.size < 1024 || stat.size > 512 * 1024 * 1024) throw new Error('Invalid local Windows FFmpeg executable');
-        const handle = await fs.open(local, 'r');
-        try {
-          const magic = Buffer.alloc(2); await handle.read(magic, 0, 2, 0);
-          if (magic.toString('ascii') !== 'MZ') throw new Error('--ffmpeg-binary must be a Windows PE executable');
-        } finally { await handle.close(); }
-        await this.wdb.run(['push', local, this.remoteDirectory + '\\ffmpeg.exe']);
-        this.checkOpen();
-      }
+      const bundle = this.bundle || await loadServerBundle();
+      this.serverDirectory = await deployServer(this.wdb, bundle, this.remoteDirectory, message => this.emit('log', message), () => this.checkOpen(), shellResult);
       this.localDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'wdb-scrcpy-'));
       this.checkOpen();
       const config = path.join(this.localDirectory, 'session.json');
-      const { ffmpeg, monitor, fps, bitrate, maxSize, noControl } = this.options;
-      await fs.writeFile(config, JSON.stringify({ ffmpeg: this.options.ffmpegBinary ? this.remoteDirectory + '\\ffmpeg.exe' : ffmpeg, monitor, fps, bitrate, maxSize, noControl, port: this.remotePort, token: this.token }), { mode: 0o600 });
-      for (const [local, name] of [[path.resolve(__dirname, '../agent/DesktopAgent.cs'), 'DesktopAgent.cs'], [path.resolve(__dirname, '../agent/start.ps1'), 'start.ps1'], [config, 'session.json']]) {
-        await this.wdb.run(['push', local, this.remoteDirectory + '\\' + name]);
-        this.checkOpen();
-      }
-      const start = `& ${psQuote(this.remoteDirectory + '\\start.ps1')} -ConfigPath ${psQuote(this.remoteDirectory + '\\session.json')}`;
+      const { monitor, fps, bitrate, maxSize, noControl } = this.options;
+      await fs.writeFile(config, JSON.stringify({ monitor, fps, bitrate, maxSize, noControl: !!noControl, port: this.remotePort, token: this.token }), { mode: 0o600 });
+      await this.wdb.run(['push', config, this.remoteDirectory + '\\session.json']);
+      this.checkOpen();
+      this.emit('log', 'Starting Windows desktop server as the logged-in user…');
+      const start = `& ${psQuote(this.serverDirectory + '\\WdbScrcpyAgent.exe')} ${psQuote(this.remoteDirectory + '\\session.json')}; if($LASTEXITCODE -ne 0) { throw 'Desktop server exited with code ' + $LASTEXITCODE }`;
       const task = await this.wdb.run(['shell', '--script', start, '--detach', '--timeout', '3660000']);
       this.taskId = task.task?.id || task.id || task.taskId;
       if (!this.taskId) throw new Error('wdb did not return the remote task identity');
@@ -71,9 +75,11 @@ class Session extends EventEmitter {
       // Ordinary-user shell output need not be streamed through the WDB helper.
       // Observe a per-session readiness file in one bounded remote task instead.
       const readyFile = psQuote(this.remoteDirectory + '\\session.json.ready');
-      const waiting = await this.wdb.run(['shell', '--script', `$deadline=[DateTime]::UtcNow.AddSeconds(35); while(-not (Test-Path -LiteralPath ${readyFile})) { if([DateTime]::UtcNow -gt $deadline) { throw 'Desktop agent startup timed out; inspect its task output' }; Start-Sleep -Milliseconds 200 }; Write-Output 'WDB_SCRCPY_READY'`, '--timeout', '40000']);
+      const errorFile = psQuote(this.remoteDirectory + '\\session.json.error');
+      const waiting = await this.wdb.run(['shell', '--script', `$deadline=[DateTime]::UtcNow.AddSeconds(35); while(-not (Test-Path -LiteralPath ${readyFile})) { if([IO.File]::Exists(${errorFile})) { throw [IO.File]::ReadAllText(${errorFile}) }; if([DateTime]::UtcNow -gt $deadline) { throw 'Desktop agent startup timed out; inspect its task output' }; Start-Sleep -Milliseconds 200 }; Write-Output 'WDB_SCRCPY_READY'`, '--timeout', '40000'], { signal: this.abort.signal });
       if (!shellResult(waiting).includes('WDB_SCRCPY_READY')) throw new Error('Desktop agent did not become ready');
       this.checkOpen();
+      this.emit('log', 'Opening the official WDB tunnel…');
       this.forward = await this.wdb.forward(this.remotePort, error => this.fail(error));
       this.checkOpen();
   }
@@ -102,8 +108,9 @@ class Session extends EventEmitter {
         if (message.type === TYPES.HELLO) {
           const hello = JSON.parse(message.payload);
           if (this.hello || hello.version !== 1 || hello.codec !== 'h264' || !Number.isInteger(hello.width) || !Number.isInteger(hello.height) || hello.width < 2 || hello.height < 2 || hello.width > 8192 || hello.height > 8192) throw new Error('Invalid agent handshake');
-          this.hello = true; this.emit('hello', hello);
+          this.hello = true; this.emit('log', `${hello.capture || 'capture'} → ${hello.scaling || 'scaling'} → ${hello.encoder || 'h264'}; ${hello.width}x${hello.height}`); this.emit('hello', hello);
         } else if (message.type === TYPES.VIDEO && this.hello) this.emit('video', message.payload);
+        else if (message.type === TYPES.STATS && this.hello) this.emit('server-stats', JSON.parse(message.payload));
         else throw new Error('Unexpected agent message');
       } catch (e) { this.fail(e); }
     });
@@ -119,7 +126,7 @@ class Session extends EventEmitter {
   }
   close() {
     if (this.closePromise) return this.closePromise;
-    this.closing = true; clearInterval(this.heartbeat);
+    this.closing = true; this.abort.abort(); clearInterval(this.heartbeat);
     this.closePromise = (async () => {
       await this.preparing?.catch(() => {});
       if (this.socket && !this.socket.destroyed) {
@@ -131,10 +138,10 @@ class Session extends EventEmitter {
       }
       this.dialSocket?.destroy(); this.socket?.destroy();
       await this.forward?.close().catch(() => {});
-      if (this.taskId) await this.wdb.run(['task', 'cancel', this.taskId]).catch(e => this.emit('cleanup-warning', e.message));
+      if (this.taskId) await this.wdb.run(['task', 'cancel', this.taskId, '--reconnect-timeout', '0', '--request-timeout', '1500'], { timeout: 2500 }).catch(e => this.emit('cleanup-warning', e.message));
       if (this.remoteDirectory) {
         const dir = psQuote(this.remoteDirectory);
-        await this.wdb.run(['shell', '--script', `Remove-Item -LiteralPath ${dir} -Recurse -Force -ErrorAction Stop`]).catch(e => this.emit('cleanup-warning', e.message));
+        await this.wdb.run(['shell', '--script', `Remove-Item -LiteralPath ${dir} -Recurse -Force -ErrorAction Stop`, '--reconnect-timeout', '0', '--request-timeout', '1500'], { timeout: 2500 }).catch(e => this.emit('cleanup-warning', e.message));
       }
       if (this.localDirectory) await fs.rm(this.localDirectory, { recursive: true, force: true });
       this.emit('closed');

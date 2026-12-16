@@ -19,7 +19,7 @@ test('runtime uses the published public CLI, device selectors stay separate argv
   assert.deepEqual(await wdb.run(['info']), { version: 'test' });
   assert.equal(invocation.exe, process.execPath);
   assert.equal(invocation.args[0], cliPath()); assert.match(cliPath().replaceAll('\\', '/'), /node_modules\/@tsingwill\/wdb\/bin\/wdb.js$/);
-  assert.deepEqual(invocation.args.slice(1), ['--device', 'host:18766', '--config', '/a path/config', 'info', '--json']);
+  assert.deepEqual(invocation.args.slice(1), ['--device', 'host:18766', '--config', '/a path/config', 'info', '--reconnect-timeout', '0', '--request-timeout', '15000', '--json']);
   assert.equal(invocation.options.shell, undefined);
   assert.equal(psQuote("C:\\O'Brien\\agent.ps1"), "'C:\\O''Brien\\agent.ps1'");
 });

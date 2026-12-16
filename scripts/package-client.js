@@ -79,10 +79,13 @@ async function main() {
   const name = `wdb-scrcpy-${version}-${key}`, stage = path.join(stageParent, name);
   fs.mkdirSync(stage);
   try {
-    for (const item of ['bin', 'src', 'agent', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'packaging/dependencies.json']) copy(path.join(root, item), path.join(stage, item));
+    for (const item of ['bin', 'src', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'packaging/dependencies.json']) copy(path.join(root, item), path.join(stage, item));
     fs.rmSync(path.join(stage, 'agent/CompileCheck.csproj'), { force: true });
     fs.rmSync(path.join(stage, 'agent/obj'), { force: true, recursive: true });
     fs.rmSync(path.join(stage, 'agent/bin'), { force: true, recursive: true });
+    const server = await require('../src/server-package').loadServerBundle();
+    copy(path.join(root, 'resources/server/server.json'), path.join(stage, 'resources/server/server.json'));
+    copy(server.archive, path.join(stage, 'resources/server', server.manifest.archive));
     copy(path.join(root, 'tests/fixtures/h264-fragmented.mp4'), path.join(stage, 'resources/h264-fragmented.mp4'));
     if (platform === 'win32') {
       const compiler = path.join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe');
@@ -117,7 +120,7 @@ async function main() {
     copy(path.join(root, `.runtime/release-deps/${arch}/ffmpeg-${pins.ffmpeg.version}/COPYING.LGPLv2.1`), path.join(stage, 'licenses/FFmpeg-LGPL-2.1.txt'));
     copy(path.join(root, `.runtime/release-deps/${arch}/SDL2-${pins.sdl2.version}/LICENSE.txt`), path.join(stage, 'licenses/SDL2-LICENSE.txt'));
     const cleanEnv = { ...process.env, PATH: platform === 'win32' ? `${process.env.SystemRoot}\\System32;${process.env.SystemRoot}` : '/usr/bin:/bin:/usr/sbin:/sbin', DYLD_LIBRARY_PATH: '', DYLD_FALLBACK_LIBRARY_PATH: '', LD_LIBRARY_PATH: '' };
-    const smoke = JSON.parse(run(runtime, [path.join(stage, 'bin/wdb-scrcpy.js'), '--doctor'], { cwd: os.tmpdir(), env: cleanEnv }));
+    const smoke = JSON.parse(run(runtime, [path.join(stage, 'bin/self-check.js')], { cwd: os.tmpdir(), env: cleanEnv }));
     if (smoke.status !== 'ok' || smoke.arch !== arch) throw new Error('Relocated package smoke test failed');
     fs.writeFileSync(path.join(stage, 'BUILD-INFO.json'), JSON.stringify({ version, platform, arch, commit: run('git', ['rev-parse', 'HEAD'], { cwd: root }).trim(), node: pins.node.version, native: info, smoke }, null, 2));
     const extension = platform === 'win32' ? '.zip' : '.tar.gz', asset = path.join(dist, name + extension);
@@ -126,6 +129,9 @@ async function main() {
     else run('tar', ['-czf', asset, '-C', stageParent, name]);
     const digest = hash(asset); fs.writeFileSync(asset + '.sha256', `${digest}  ${path.basename(asset)}\n`);
     for (const source of [pins.ffmpeg, pins.sdl2]) copy(path.join(cache, source.file), path.join(dist, source.file));
+    copy(path.join(root, 'resources/server', pins.serverFfmpeg.file), path.join(dist, pins.serverFfmpeg.file));
+    copy(path.join(root, 'packaging/patches/ffmpeg-d3d11-scale.patch'), path.join(dist, 'ffmpeg-d3d11-scale.patch'));
+    copy(server.archive, path.join(dist, server.manifest.archive));
     console.log(JSON.stringify({ asset, sha256: digest, smoke }, null, 2));
   } finally { fs.rmSync(stageParent, { recursive: true, force: true }); }
 }

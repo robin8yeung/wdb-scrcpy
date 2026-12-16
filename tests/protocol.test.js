@@ -26,8 +26,13 @@ test('control validation rejects malformed input and arbitrary command fields', 
   for (const code of ['KeyA', 'Digit0', 'F24', 'ControlRight', 'ArrowDown', 'Space']) assert.equal(validateControl({ type: 'key', code, down: false }).code, code);
   assert.deepEqual(validateControl({ type: 'pointer', x: 0, y: 1 }), { type: 'pointer', x: 0, y: 1 });
 });
-test('unsupported scrcpy features and invalid numeric arguments fail explicitly', () => {
-  for (const args of [['--audio'], ['--fps', '121'], ['--fps', 'NaN'], ['--monitor', '-1'], ['--max-size'], ['--device', '--no-control'], ['--remote-ffmpeg', 'C:\\ffmpeg.exe', '--ffmpeg-binary', './ffmpeg.exe']]) assert.throws(() => parseOptions(args));
-  assert.equal(parseOptions(['--device', 'windows:18766', '--no-control']).noControl, true);
-  assert.equal(parseOptions(['--ffmpeg-binary', './ffmpeg.exe']).ffmpegBinary, './ffmpeg.exe');
+test('scrcpy option names, aliases, defaults and unit suffixes are preserved', () => {
+  assert.deepEqual(parseOptions([]), { fps: 0, bitrate: 8000000, maxSize: 0, monitor: 0, verbosity: 'info' });
+  const options = parseOptions(['-s', 'windows:18766', '-m1920', '--max-fps=29.97', '-b8M', '-nf', '--display-id=2', '--window-width=0']);
+  assert.equal(options.device, 'windows:18766'); assert.equal(options.bitrate, 8000000); assert.equal(options.maxSize, 1920);
+  assert.equal(options.fps, 29.97); assert.equal(options.monitor, 2); assert.equal(options.noControl, true); assert.equal(options.fullscreen, true); assert.equal(options.windowWidth, 0);
+  assert.equal(parseOptions(['-b', '8000K']).bitrate, 8000000);
+});
+test('unsupported features and invented public options fail explicitly', () => {
+  for (const args of [['devices'], ['connect', 'host'], ['--device', 'host'], ['--config', 'a'], ['--fps', '30'], ['--monitor', '0'], ['--remote-ffmpeg', 'x'], ['--ffmpeg-binary', 'x'], ['--native-binary', 'x'], ['--doctor'], ['--licenses'], ['--audio'], ['--max-fps', 'NaN'], ['--display-id', '-1'], ['--max-size'], ['--serial', '--no-control'], ['--video-bit-rate', '8MB'], ['--verbosity', 'silent'], ['--fullscreen=yes']]) assert.throws(() => parseOptions(args));
 });

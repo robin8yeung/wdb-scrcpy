@@ -1,6 +1,6 @@
 'use strict';
 const { Transform } = require('node:stream');
-const TYPES = Object.freeze({ HELLO: 1, VIDEO: 2, CONTROL: 3, ERROR: 4 });
+const TYPES = Object.freeze({ HELLO: 1, VIDEO: 2, CONTROL: 3, ERROR: 4, STATS: 5 });
 const MAX_FRAME = 1024 * 1024;
 function frame(type, payload) {
   if (!Object.values(TYPES).includes(type)) throw new Error('Unknown frame type');

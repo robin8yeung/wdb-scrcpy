@@ -37,18 +37,18 @@ irm https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.ps1 | 
 
 安装后新开终端。脚本检查 SHA-256，并执行离线原生解码自检；也可从 [Releases](https://github.com/robin8yeung/wdb-scrcpy/releases) 手动下载。[安装路径、离线安装与更新](docs/INSTALL.md)
 
-### 2. 准备被控 Windows
+### 2. 准备 WDB 连接
 
-在被控电脑安装[官方 WDB 服务端](https://github.com/guoxiucai/wdb/releases/latest)的 **with-node-with-ffmpeg** 版本，保持桌面已登录且解锁。
+被控电脑只需[官方 WDB 服务端](https://github.com/guoxiucai/wdb/releases/latest)，保持桌面已登录且解锁。无需预装 wdb-scrcpy 或 FFmpeg。连接与设备管理使用[官方 WDB CLI](https://github.com/guoxiucai/wdb#quick-start)。
 
 ### 3. 连接并打开窗口
 
 ```sh
-wdb-scrcpy connect <Windows-IP>:18766
-wdb-scrcpy --device <Windows-IP>:18766 --remote-ffmpeg 'C:\Program Files\wdb\runtime\ffmpeg.exe'
+wdb connect <Windows-IP>:18766
+wdb-scrcpy
 ```
 
-首次连接在 Windows 弹窗中同意。`connect` 直接委托给随包固定版本的官方 WDB CLI。
+首次 WDB 连接在 Windows 弹窗中同意。已有唯一连接时，直接运行 **`wdb-scrcpy`**。CLI 检查远端版本与文件校验值；缺失或不兼容时，打印推送、校验和部署日志，随后打开可控制的原生窗口。兼容版本自动复用。
 
 ![安装、连接与启动的三步示意](docs/assets/quick-start.svg)
 
@@ -58,19 +58,19 @@ wdb-scrcpy --device <Windows-IP>:18766 --remote-ffmpeg 'C:\Program Files\wdb\run
 | 现在可用 | 当前边界 |
 | --- | --- |
 | CLI → 独立原生窗口 | 不使用浏览器、Electron 或 WebView |
-| H.264 画面、尺寸/码率/帧率参数 | GDI + 软件编码；请求帧率不等于实测帧率 |
+| H.264 画面、尺寸/码率/帧率参数 | 桌面复制 + GPU 缩放 + 系统编码；性能验收进行中 |
 | 鼠标、键盘、Unicode 文本粘贴 | Mac→Windows 主链已验证；完整布局/IME/多屏矩阵待补 |
 | 全屏、标题、尺寸、置顶、无边框、只读入口 | 组合选项仍需更广泛 GUI 验收 |
 | 关闭/断线释放输入与进程 | 不自动重放输入，保留 Windows 权限保护 |
 
-首轮测试在一台 4K 源电脑上以 1080p 输出请求 30fps，实际仅约 **8–9fps**。CI 构建/离线解码不等于全平台 GUI 验收。[验证记录](docs/ACCEPTANCE.md)
+发布验收门槛为 **4K 源桌面 → 1080p，动态画面实测 ≥25fps**。旧 GDI 路径约 8–9fps；分段测得 GDI 单独采集约 9.7fps，正在替换并复测。性能未验收前不发布该版本。CI 构建/离线解码不等于全平台 GUI 验收。[验证记录](docs/ACCEPTANCE.md)
 
 <a id="how-it-works"></a>
 ## 四、工作原理
 
 ![本机原生窗口、官方 WDB 与 Windows 普通用户桌面端](docs/assets/architecture.svg)
 
-本项目仅调用官方 WDB 公开命令；临时桌面端以普通用户运行，仅监听 loopback。不会依赖修改版 WDB 的 `screen` 协议。
+客户端随包携带版本固定的 Windows 桌面端与编码运行时，通过官方 WDB 公开命令按需部署。会话以普通登录用户运行，仅监听 loopback；结束后回收会话目录和进程，保留已校验的部署缓存。
 
 <a id="commands"></a>
 ## 五、常用操作
@@ -78,13 +78,15 @@ wdb-scrcpy --device <Windows-IP>:18766 --remote-ffmpeg 'C:\Program Files\wdb\run
 ![鼠标、文本粘贴、全屏与关闭快捷操作](docs/assets/shortcuts.svg)
 
 ```sh
-wdb-scrcpy devices
-wdb-scrcpy --device <IP> --max-size 1280 --max-fps 30
-wdb-scrcpy --device <IP> --no-control --fullscreen
-wdb-scrcpy --device <IP> --always-on-top --window-title 'My Windows'
-wdb-scrcpy --doctor
+wdb-scrcpy
+wdb-scrcpy -m 1920 --max-fps=30 -b 8M
+wdb-scrcpy -nf
+wdb-scrcpy --always-on-top --window-title 'My Windows'
+wdb-scrcpy -s <WDB-address-or-id>
 wdb-scrcpy --help
 ```
+
+已支持的参数名称、短选项和默认值以 scrcpy v5.1 为准，详见[命令对照](docs/CLI.md)。异常断线会结束窗口与会话，并在终端打印原因；不会自动重放输入。
 
 Ctrl/Command+V 是**本机文本→Unicode 注入**，不是双向剪贴板同步；不支持图片/文件剪贴板。系统保留快捷键及不同输入法仍需验证。
 

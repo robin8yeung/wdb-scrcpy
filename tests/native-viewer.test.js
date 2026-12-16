@@ -40,5 +40,7 @@ test('malformed native input fails instead of reaching Windows', async () => {
   child.emit('close', 0); await viewer.close();
 });
 test('missing native executable fails explicitly, without browser fallback', () => {
-  assert.throws(() => resolveNative({ nativeBinary: '/does-not-exist/wdb-scrcpy-viewer' }), /Native SDL\/FFmpeg client is not built/);
+  const previous = process.env.WDB_SCRCPY_NATIVE_BINARY;
+  try { process.env.WDB_SCRCPY_NATIVE_BINARY = '/does-not-exist/wdb-scrcpy-viewer'; assert.throws(() => resolveNative(), /Native SDL\/FFmpeg client is not built/); }
+  finally { if (previous === undefined) delete process.env.WDB_SCRCPY_NATIVE_BINARY; else process.env.WDB_SCRCPY_NATIVE_BINARY = previous; }
 });

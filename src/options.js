@@ -1,24 +1,40 @@
 'use strict';
+// Public names/defaults follow scrcpy v5.1 app/src/cli.c. Transport selection
+// maps scrcpy's serial to official WDB's device selector; connection stays in wdb.
 function parseOptions(argv) {
-  const options = { fps: 30, bitrate: 8000000, maxSize: 1920, monitor: 0 };
-  const flags = { '--device': 'device', '--config': 'config', '--fps': 'fps', '--max-fps': 'fps', '--video-bit-rate': 'bitrate', '--max-size': 'maxSize', '--monitor': 'monitor', '--remote-ffmpeg': 'ffmpeg', '--ffmpeg-binary': 'ffmpegBinary', '--native-binary': 'nativeBinary', '--window-title': 'windowTitle', '--window-width': 'windowWidth', '--window-height': 'windowHeight' };
-  const booleans = { '--fullscreen': 'fullscreen', '--always-on-top': 'alwaysOnTop', '--window-borderless': 'borderless', '--print-fps': 'printFps' };
+  const options = { fps: 0, bitrate: 8000000, maxSize: 0, monitor: 0, verbosity: 'info' };
+  const values = { '-s': 'device', '--serial': 'device', '-b': 'bitrate', '--video-bit-rate': 'bitrate', '-m': 'maxSize', '--max-size': 'maxSize', '--max-fps': 'fps', '--display-id': 'monitor', '-V': 'verbosity', '--verbosity': 'verbosity', '--window-title': 'windowTitle', '--window-width': 'windowWidth', '--window-height': 'windowHeight' };
+  const booleans = { '-h': 'help', '--help': 'help', '-v': 'version', '--version': 'version', '-n': 'noControl', '--no-control': 'noControl', '-f': 'fullscreen', '--fullscreen': 'fullscreen', '--always-on-top': 'alwaysOnTop', '--window-borderless': 'borderless', '--print-fps': 'printFps' };
   for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === '--help' || arg === '-h') { options.help = true; continue; }
-    if (arg === '--no-control') { options.noControl = true; continue; }
-    if (booleans[arg]) { options[booleans[arg]] = true; continue; }
-    const key = flags[arg];
-    if (!key) throw new Error(`Unsupported option: ${arg}. See docs/PARITY.md for implementation status.`);
-    if (!argv[i + 1] || argv[i + 1].startsWith('--')) throw new Error(`Missing value for ${arg}`);
-    options[key] = argv[++i];
+    let arg = argv[i], attached;
+    if (arg.startsWith('--') && arg.includes('=')) { const at = arg.indexOf('='); attached = arg.slice(at + 1); arg = arg.slice(0, at); }
+    else if (/^-[^-].+/.test(arg)) {
+      if (values[arg.slice(0, 2)]) { attached = arg.slice(2); arg = arg.slice(0, 2); }
+      else if ([...arg.slice(1)].every(letter => booleans['-' + letter])) { for (const letter of arg.slice(1)) options[booleans['-' + letter]] = true; continue; }
+    }
+    if (booleans[arg]) { if (attached !== undefined) throw new Error(`Option ${arg} does not take a value`); options[booleans[arg]] = true; continue; }
+    const key = values[arg];
+    if (!key) throw new Error(`Unsupported option: ${arg}. See docs/PARITY.md for implementation status. Connect and manage devices with official wdb.`);
+    const value = attached === undefined ? argv[++i] : attached;
+    if (!value || value.startsWith('--')) throw new Error(`Missing value for ${arg}`);
+    options[key] = value;
   }
-  for (const [key, min, max] of [['fps', 1, 120], ['bitrate', 100000, 100000000], ['maxSize', 64, 8192], ['monitor', 0, 63], ['windowWidth', 64, 16384], ['windowHeight', 64, 16384]]) {
+  if (typeof options.bitrate === 'string') {
+    const match = /^(\d+)([KM]?)$/.exec(options.bitrate);
+    if (!match) throw new Error('Invalid video bit rate: use bits/s, K or M');
+    options.bitrate = Number(match[1]) * ({ '': 1, K: 1000, M: 1000000 }[match[2]]);
+  }
+  for (const [key, max] of [['bitrate', 0x7fffffff], ['maxSize', 0xffff], ['monitor', 0x7fffffff], ['windowWidth', 0xffff], ['windowHeight', 0xffff]]) {
     if (options[key] === undefined) continue;
+    if (!/^\d+$/.test(String(options[key]))) throw new Error(`Invalid ${key}: expected 0..${max}`);
     options[key] = Number(options[key]);
-    if (!Number.isInteger(options[key]) || options[key] < min || options[key] > max) throw new Error(`Invalid ${key}: expected ${min}..${max}`);
+    if (!Number.isSafeInteger(options[key]) || options[key] > max) throw new Error(`Invalid ${key}: expected 0..${max}`);
   }
-  if (options.ffmpeg && options.ffmpegBinary) throw new Error('Choose --remote-ffmpeg or --ffmpeg-binary');
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(String(options.fps))) throw new Error('Invalid max fps');
+  options.fps = Number(options.fps);
+  if (!Number.isFinite(options.fps) || options.fps < 0) throw new Error('Invalid max fps');
+  if (!['verbose', 'debug', 'info', 'warn', 'error'].includes(options.verbosity)) throw new Error('Invalid verbosity: use verbose, debug, info, warn or error');
+  if (process.env.WDB_CONFIG) options.config = process.env.WDB_CONFIG;
   return options;
 }
 module.exports = { parseOptions };

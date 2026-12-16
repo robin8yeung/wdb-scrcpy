@@ -52,7 +52,7 @@ try {
     if (-not (Test-Path -LiteralPath (Join-Path $payload 'resources\windows-launcher.exe') -PathType Leaf)) { throw 'Windows command launcher is missing' }
     $actualVersion = & $node $cli --version
     if ($LASTEXITCODE -ne 0 -or $actualVersion.Trim() -ne $version) { throw 'Release version mismatch' }
-    & $node $cli --doctor
+    & $node (Join-Path $payload 'bin\self-check.js')
     if ($LASTEXITCODE -ne 0) { throw 'Native runtime verification failed' }
     $versions = Join-Path $installRoot 'versions'
     foreach ($directory in @($versions,$binDirectory)) { New-Item -ItemType Directory -Path $directory -Force | Out-Null }
@@ -82,5 +82,5 @@ try {
     }
     Write-Output ('Installed wdb-scrcpy ' + $version + ' (Windows x64).')
     Write-Output ('Command: ' + $launcher)
-    Write-Output 'Open a new terminal, then run: wdb-scrcpy connect <Windows-IP>:18766'
+    Write-Output 'Open a new terminal, then run: wdb-scrcpy'
 } finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }

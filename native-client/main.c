@@ -306,7 +306,7 @@ int main(int argc,char **argv) {
             }
         }
         Uint64 now=SDL_GetTicks64();
-        if (now-last_stats>=1000) { printf("{\"event\":\"stats\",\"decodedFrames\":%d,\"renderedFrames\":%u}\n",SDL_AtomicGet(&s.frames),rendered); fflush(stdout); last_stats=now; }
+        if (now-last_stats>=1000) { printf("{\"event\":\"stats\",\"decodedFrames\":%d,\"renderedFrames\":%u,\"elapsedMs\":%llu}\n",SDL_AtomicGet(&s.frames),rendered,(unsigned long long)now); fflush(stdout); last_stats=now; }
         if (SDL_AtomicGet(&s.done) && !next) running=0;
     }
     emit("{\"type\":\"release\"}"); emit("{\"type\":\"stop\"}");

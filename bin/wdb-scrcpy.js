@@ -3,57 +3,65 @@
 const { parseOptions } = require('../src/options');
 const { Session } = require('../src/session');
 const { NativeViewer, resolveNative } = require('../src/native-viewer');
-const { officialCli } = require('../src/official-cli');
 const HELP = `wdb-scrcpy — native Windows desktop over official WDB
 
-Usage: wdb-scrcpy --device <address|id> [options]
-       wdb-scrcpy connect <address> | devices | info | disconnect
-  --version                Print this tool's version
-  --licenses               Show bundled dependency notices
-  --doctor                 Verify the bundled runtime and native decoder (offline)
-  --remote-ffmpeg <path>     Absolute Windows FFmpeg path (default: PATH)
-  --ffmpeg-binary <exe>      Upload a local Windows FFmpeg into this session
-  --config <directory>      WDB paired client configuration
-  --max-size <pixels>       Maximum video dimension (default 1920)
-  --max-fps, --fps <1..120>  Requested frame rate (default 30)
-  --video-bit-rate <bps>    H.264 bitrate (default 8000000)
-  --monitor <index>         Windows monitor index (default 0)
-  --no-control             View only
-  --fullscreen             Start the native window in fullscreen (Alt+F toggles)
-  --always-on-top          Keep the native window on top
-  --window-borderless      Hide native window decorations
-  --window-title <title>   Native window title
-  --window-width <pixels>  Initial native window width
-  --window-height <pixels> Initial native window height
-  --print-fps              Report native decode/render frame counts
-  --native-binary <path>   Override the packaged SDL/FFmpeg viewer
+Usage: wdb-scrcpy [options]
 
-The CLI opens an independent native window. Close it or press Ctrl+C to stop.
-Development build: npm run build:native (requires SDL2/FFmpeg development libs).
-Full scrcpy parity is tracked in docs/PARITY.md.`;
+  -s, --serial <serial>     Select a WDB device by address or id
+  -m, --max-size <value>    Limit video width and height (default: 0, unlimited)
+      --max-fps <value>     Limit capture frame rate (default: unlimited)
+  -b, --video-bit-rate <n>  Video bit rate in bits/s; K/M supported (default: 8M)
+      --display-id <id>     Display to mirror (default: 0)
+  -n, --no-control          View only
+  -f, --fullscreen          Start in fullscreen
+      --always-on-top       Keep the window on top
+      --window-borderless   Disable window decorations
+      --window-title <text> Set the window title
+      --window-width <n>    Initial width (default: 0, automatic)
+      --window-height <n>   Initial height (default: 0, automatic)
+      --print-fps           Print actual decoded/rendered frames per second
+  -V, --verbosity <level>   verbose, debug, info, warn or error (default: info)
+  -v, --version             Print version
+  -h, --help                Print this help
+
+Connect with official wdb first. One connected device is selected automatically.
+Missing server files are deployed through WDB before the window opens.
+Close the independent native window or press Ctrl+C to stop.
+Supported options follow scrcpy v5.1; pending features: docs/PARITY.md.`;
 async function main(argv) {
-  if (argv.length === 1 && ['--version', '-v'].includes(argv[0])) { console.log(require('../package.json').version); return; }
-  if (argv.length === 1 && argv[0] === '--licenses') { console.log(require('node:fs').readFileSync(require('node:path').join(__dirname, '../THIRD-PARTY-NOTICES.md'), 'utf8')); return; }
-  if (argv.length === 1 && argv[0] === '--doctor') { console.log(JSON.stringify(await require('../src/doctor').doctor())); return; }
-  if (['connect', 'devices', 'info', 'disconnect'].includes(argv[0])) { process.exitCode = await officialCli(argv); return; }
   const options = parseOptions(argv);
   if (options.help) { console.log(HELP); return; }
+  if (options.version) { console.log(require('../package.json').version); return; }
+  const levels = { verbose: 0, debug: 1, info: 2, warn: 3, error: 4 };
+  const log = (level, text) => { if (levels[level] >= levels[options.verbosity]) console.error(`${level.toUpperCase()}: ${text}`); };
   const binary = resolveNative(options);
   const session = new Session(options);
   const viewer = new NativeViewer(session, options, binary);
-  session.on('failure', error => { console.error(error.message); process.exitCode = 1; });
-  session.on('cleanup-warning', message => console.error('Cleanup incomplete: ' + message));
-  viewer.on('failure', error => { if (session.closing) console.error(error.message); process.exitCode = 1; });
-  viewer.on('ready', meta => console.error(`Connected: ${session.info.hostname}, ${meta.width}x${meta.height}, native SDL window`));
+  session.on('failure', error => { log('error', error.message); viewer.endInput(); process.exitCode = session.hello ? 2 : 1; });
+  session.on('log', message => log('info', message));
+  session.on('cleanup-warning', message => log('warn', 'Cleanup incomplete: ' + message));
+  viewer.on('failure', error => { if (session.closing) log('error', error.message); process.exitCode = session.hello ? 2 : 1; });
+  viewer.on('ready', meta => log('info', `Connected: ${session.info.hostname}, ${meta.width}x${meta.height}, native SDL window`));
   let previous;
   viewer.on('stats', stats => {
-    if (options.printFps && previous) console.error(`Video: decoded +${stats.decodedFrames - previous.decodedFrames}, rendered +${stats.renderedFrames - previous.renderedFrames} frames`);
+    if (options.printFps && previous) {
+      const seconds = (stats.elapsedMs - previous.elapsedMs) / 1000;
+      if (seconds > 0) log('info', `FPS: decoded ${((stats.decodedFrames - previous.decodedFrames) / seconds).toFixed(1)}, rendered ${((stats.renderedFrames - previous.renderedFrames) / seconds).toFixed(1)}`);
+    }
     previous = stats;
+  });
+  let previousServer;
+  session.on('server-stats', stats => {
+    if (options.printFps && previousServer) {
+      const seconds = (stats.elapsedMs - previousServer.elapsedMs) / 1000;
+      if (seconds > 0) log('info', `FPS: encoded ${((stats.encodedFrames - previousServer.encodedFrames) / seconds).toFixed(1)}`);
+    }
+    previousServer = stats;
   });
   const stop = () => { viewer.endInput(); void session.close(); };
   process.once('SIGINT', stop); process.once('SIGTERM', stop);
   try {
-    console.error('Preparing standalone Windows agent through official wdb…');
+    log('info', 'Preparing Windows desktop through official wdb…');
     await session.prepare();
     if (session.closing) return;
     await session.connect();

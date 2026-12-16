@@ -20,7 +20,8 @@ try {
   run(executable, args); run(executable, args);
   const launcher = path.join(bin, process.platform === 'win32' ? 'wdb-scrcpy.exe' : 'wdb-scrcpy');
   if (run(launcher, ['--version']) !== require('../package.json').version) throw new Error('Installed command returned wrong version');
-  const doctor = JSON.parse(run(launcher, ['--doctor']));
+  const versionRoot = path.join(installRoot, 'versions', require('../package.json').version);
+  const doctor = JSON.parse(run(path.join(versionRoot, 'runtime', process.platform === 'win32' ? 'node.exe' : 'node'), [path.join(versionRoot, 'bin/self-check.js')]));
   if (doctor.status !== 'ok' || doctor.decodedFrames !== 15) throw new Error('Installed native decoder failed');
   const installedCli = path.join(installRoot, 'versions', require('../package.json').version, 'bin/wdb-scrcpy.js');
   const original = fs.readFileSync(installedCli);

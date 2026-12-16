@@ -3,7 +3,7 @@
 首次公开预览：通过官方 WDB，在 CLI 启动独立 SDL/FFmpeg 原生窗口控制 Windows。
 
 - macOS Apple Silicon、macOS Intel、Windows x64 的便携客户端，包含 Node 和原生动态库。
-- 一行安装脚本、SHA-256 校验和、离线 `--doctor` 自检。
+- 一行安装脚本、SHA-256 校验和、内部离线运行时自检。
 - H.264 画面、鼠标/键盘、文本粘贴、原生窗口与应用图标。
 
 被控 Windows 需先安装官方 WDB 服务与 FFmpeg；首次连接仍需 Windows 端同意。

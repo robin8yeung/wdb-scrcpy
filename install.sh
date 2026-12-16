@@ -42,7 +42,7 @@ tar -xzf "$WORK/$ASSET" -C "$WORK/unpack"
 PAYLOAD="$WORK/unpack/$TOP"
 [[ -x "$PAYLOAD/runtime/node" && -f "$PAYLOAD/bin/wdb-scrcpy.js" ]] || { echo 'Incomplete release package' >&2; exit 1; }
 [[ "$("$PAYLOAD/runtime/node" "$PAYLOAD/bin/wdb-scrcpy.js" --version)" = "$VERSION" ]] || { echo 'Release version mismatch' >&2; exit 1; }
-"$PAYLOAD/runtime/node" "$PAYLOAD/bin/wdb-scrcpy.js" --doctor
+"$PAYLOAD/runtime/node" "$PAYLOAD/bin/self-check.js"
 for directory in "$INSTALL_ROOT/versions" "$INSTALL_ROOT/bin"; do [[ ! -L "$directory" ]] || { echo 'Refusing symlink version/bin directory' >&2; exit 1; }; done
 if [[ -e "$BIN_DIR/wdb-scrcpy" ]] && ! grep -Fq '# managed by wdb-scrcpy' "$BIN_DIR/wdb-scrcpy"; then echo 'Existing command is not managed by this installer' >&2; exit 1; fi
 mkdir -p "$INSTALL_ROOT/versions" "$INSTALL_ROOT/bin" "$BIN_DIR"
@@ -80,4 +80,4 @@ if [[ "${WDB_SCRCPY_MODIFY_PATH:-1}" = 1 ]]; then
     printf '\n# wdb-scrcpy command\n%s\n' "$LINE" >> "$PROFILE"
   fi
 fi
-printf '\nInstalled wdb-scrcpy %s (%s).\nCommand: %s\nOpen a new terminal, then run: wdb-scrcpy connect <Windows-IP>:18766\n' "$VERSION" "$ARCH" "$BIN_DIR/wdb-scrcpy"
+printf '\nInstalled wdb-scrcpy %s (%s).\nCommand: %s\nOpen a new terminal, then run: wdb-scrcpy\n' "$VERSION" "$ARCH" "$BIN_DIR/wdb-scrcpy"

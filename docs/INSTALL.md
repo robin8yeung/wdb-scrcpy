@@ -3,7 +3,7 @@
 ## 支持范围
 
 - 客户端：macOS 14+（arm64/x64）、Windows 10/11 x64（PowerShell 5.1、系统 .NET Framework 4.8）。
-- 被控端：官方 WDB Windows 服务端、解锁的普通用户桌面、FFmpeg 的 gdigrab/libx264。
+- 被控端：官方 WDB Windows 服务端、解锁的普通用户桌面及系统 .NET Framework 4.8。无需另外安装桌面端或 FFmpeg。
 - 客户端运行时与原生动态库包含在发行包内。Windows ARM64、Linux 暂未打包。
 
 ## 一行安装
@@ -47,13 +47,15 @@ Get-Content .\install.ps1 -Raw | Invoke-Expression
 ## 首次连接
 
 ```sh
-wdb-scrcpy connect <Windows-IP>:18766
-wdb-scrcpy --device <Windows-IP>:18766 --remote-ffmpeg 'C:\Program Files\wdb\runtime\ffmpeg.exe'
+wdb connect <Windows-IP>:18766
+wdb-scrcpy
 ```
+
+本地用官方 WDB CLI 建立连接后，wdb-scrcpy 自动检查、推送并部署随包的 Windows 桌面端。日志显示每一阶段；缓存目录为 `%LOCALAPPDATA%\wdb-scrcpy\server\<version>-<digest>`，每次复用均校验关键文件。
 
 连接授权、临时许可、证书变化均按官方 WDB 处理。出现审批弹窗需要 Windows 操作者同意；证书变化不自动接受。目标锁屏/UAC/UIPI限制不通过 SYSTEM 回退绕过。
 
-`--doctor` 不联网、不接入桌面，只验证随包运行时、官方 WDB 模块和 H.264 原生解码。它通过不能证明目标网络或所有 GUI 功能可用。
+安装器的内部自检不联网、不接入桌面，只验证随包运行时、官方 WDB 模块和 H.264 原生解码。它通过不能证明目标网络或所有 GUI 功能可用。
 
 当前包为未公证/未使用发行证书签名的开发预览，企业安全策略可能限制执行；安装脚本不会自动移除系统保护或跳过系统授权。
 
