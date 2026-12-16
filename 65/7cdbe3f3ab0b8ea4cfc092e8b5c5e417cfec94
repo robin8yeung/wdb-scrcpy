@@ -1,0 +1,141 @@
+src/doctor.js
+  8137335461988282 1-30
+packaging/dependencies.json
+  8137335461988282 1-10
+src/native-viewer.js
+  8137335461988282 1-80
+agent/CompileCheck.csproj
+  8137335461988282 1-16
+docs/ACCEPTANCE.md
+  8137335461988282 1-23
+native-client/input-test.c
+  8137335461988282 1-20
+agent/start.ps1
+  8137335461988282 11-12,16
+src/wdb.js
+  8137335461988282 38-39,41
+install.sh
+  8137335461988282 1-83
+README.md
+  8137335461988282 1-108
+native-client/Credits.rtf
+  8137335461988282 1-9
+THIRD-PARTY-NOTICES.md
+  8137335461988282 1-18
+docs/RELEASE-NOTES.md
+  8137335461988282 1-13
+tests/native-viewer.test.js
+  8137335461988282 1-44
+agent/DesktopAgent.cs
+  8137335461988282 12,25,29-42,47-64,88,98,135-136,140,159,162-163,165,169,180,184-185,205-207,212
+scripts/render-readme.py
+  8137335461988282 1-40
+tests/cli-entry.test.js
+  8137335461988282 1-20
+docs/ARCHITECTURE.md
+  8137335461988282 1-48
+tests/native-decoder.integration.js
+  8137335461988282 1-37
+native-client/icon.rc.in
+  8137335461988282 1
+tests/lifecycle.test.js
+  8137335461988282 1-85
+scripts/smoke-install.js
+  8137335461988282 1-24
+docs/INSTALL.md
+  8137335461988282 1-58
+native-client/CMakeLists.txt
+  8137335461988282 1-87
+src/session.js
+  8137335461988282 11,36-37,41-43,45-56,60-61,68,71-76,83-89,111,125-132
+tests/install.test.js
+  8137335461988282 1-53
+src/official-cli.js
+  8137335461988282 1-11
+package.json
+  8137335461988282 1-20
+assets/icons/metadata.json
+  8137335461988282 1
+src/options.js
+  8137335461988282 3-5,10,16-17,21
+install.ps1
+  8137335461988282 1-83
+native-client/main.c
+  8137335461988282 1-317
+scripts/configure-development-network.ps1
+  8137335461988282 1-29
+scripts/build-native.js
+  8137335461988282 1-40
+docs/assets/shortcuts.svg
+  8137335461988282 1
+tests/wdb.test.js
+  8137335461988282 1-43
+tests/protocol.test.js
+  8137335461988282 1-33
+scripts/write-checksums.js
+  8137335461988282 1-9
+scripts/package-client.js
+  8137335461988282 1-133
+LICENSE
+  8137335461988282 1-21
+assets/icons/README.md
+  8137335461988282 1-7
+packaging/WindowsLauncher.cs
+  8137335461988282 1-39
+scripts/build-release-deps.sh
+  8137335461988282 1-52
+docs/PARITY.md
+  8137335461988282 1-42
+native-client/command_keys.h
+  8137335461988282 1-24
+bin/wdb-scrcpy.js
+  8137335461988282 5-33,35-38,40-41,43-53,58-59,62-63,66-67
+AGENTS.md
+  8137335461988282 1-13
+scripts/generate-icons.py
+  8137335461988282 1-13
+scripts/check.js
+  8137335461988282 6,12
+docs/assets/architecture.svg
+  8137335461988282 1
+.gitignore
+  8137335461988282 1-8
+docs/assets/quick-start.svg
+  8137335461988282 1
+.github/workflows/release.yml
+  8137335461988282 1-125
+src/protocol.js
+  8137335461988282 1-49
+docs/DEVELOPMENT.md
+  8137335461988282 1-41
+docs/assets/overview.svg
+  8137335461988282 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.9.6",
+  "base_commit_sha": "657cdbe3f3ab0b8ea4cfc092e8b5c5e417cfec94",
+  "prompts": {
+    "8137335461988282": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27df2-83e9-7150-b533-a95e1e4d42f3",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Yang.YueBin <yangyuebin@cvte.com>",
+      "messages": [],
+      "total_additions": 2515,
+      "total_deletions": 360,
+      "accepted_lines": 2225,
+      "overriden_lines": 0,
+      "messages_url": "https://gitai.cvte.com/cas/aeb8be04ab73a04670328c6436f995e747c9baae5d9745b8292cc82281a23057",
+      "token_usage": {
+        "input_tokens": 687311,
+        "output_tokens": 308355,
+        "cache_read_tokens": 93365224,
+        "cache_creation_tokens": null,
+        "total_cost": null
+      }
+    }
+  }
+}
