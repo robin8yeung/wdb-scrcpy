@@ -1,0 +1,20 @@
+{
+  "name": "wdb-scrcpy",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "repository": {"type": "git", "url": "https://github.com/robin8yeung/wdb-scrcpy.git"},
+  "description": "Windows desktop mirroring over the official Windows Debug Bridge",
+  "type": "commonjs",
+  "bin": { "wdb-scrcpy": "bin/wdb-scrcpy.js" },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node bin/wdb-scrcpy.js",
+    "build:native": "node scripts/build-native.js",
+    "package:client": "node scripts/package-client.js",
+    "test": "node --test tests/*.test.js",
+    "test:native": "node --test tests/native-decoder.integration.js",
+    "check": "node scripts/check.js"
+  },
+  "dependencies": { "@tsingwill/wdb": "0.1.2" }
+}

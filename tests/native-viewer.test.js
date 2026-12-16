@@ -1,0 +1,44 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { EventEmitter, once } = require('node:events');
+const { PassThrough } = require('node:stream');
+const { NativeViewer, resolveNative } = require('../src/native-viewer');
+function fixture() {
+  const session = new EventEmitter(); session.info = { hostname: 'Windows fixture' }; session.controls = []; session.failures = [];
+  session.control = value => session.controls.push(value);
+  session.fail = error => { session.failures.push(error); session.closing = true; };
+  session.close = async () => { session.closing = true; };
+  const child = new EventEmitter(); child.stdin = new PassThrough(); child.stdout = new PassThrough(); child.stderr = new PassThrough();
+  child.kill = () => child.emit('close', null);
+  let invocation;
+  const viewer = new NativeViewer(session, { fullscreen: true, noControl: false }, '/native/viewer', (file, args, options) => { invocation = { file, args, options }; return child; });
+  session.emit('hello', { width: 1280, height: 720 });
+  return { session, child, viewer, invocation };
+}
+test('native process receives media bytes and routes native controls without opening a web server', async () => {
+  const { session, child, viewer, invocation } = fixture();
+  assert.equal(invocation.file, '/native/viewer'); assert.ok(invocation.args.includes('--fullscreen'));
+  assert.equal(invocation.options.shell, undefined);
+  const media = once(child.stdin, 'data'); session.emit('video', Buffer.from([0, 0, 0, 1]));
+  assert.deepEqual((await media)[0], Buffer.from([0, 0, 0, 1]));
+  const ready = once(viewer, 'ready'); child.stdout.write('{"event":"ready","width":1280,"height":720}\n');
+  assert.equal((await ready)[0].width, 1280);
+  child.stdout.write('{"type":"key","code":"KeyA","down":true}\n'); assert.equal(session.controls[0].code, 'KeyA');
+  child.stdout.write('{"type":"stop"}\n'); assert.equal(child.stdin.writableEnded, true); assert.equal(session.closing, true);
+  child.emit('close', 0); await Promise.all([viewer.close(), viewer.close()]);
+  assert.equal(session.listenerCount('video'), 0);
+});
+test('a decoder failure cannot be hidden by its preceding stop message', async () => {
+  const { session, child, viewer } = fixture();
+  const failure = once(viewer, 'failure'); child.stderr.write('invalid H.264'); child.stdout.write('{"type":"stop"}\n'); child.emit('close', 1);
+  assert.match((await failure)[0].message, /invalid H.264/); assert.equal(session.failures.length, 1); await viewer.close();
+});
+test('malformed native input fails instead of reaching Windows', async () => {
+  const { session, child, viewer } = fixture();
+  child.stdout.write('{"type":"exec","command":"whoami"}\n'); assert.equal(session.controls.length, 0); assert.equal(session.failures.length, 1);
+  child.emit('close', 0); await viewer.close();
+});
+test('missing native executable fails explicitly, without browser fallback', () => {
+  assert.throws(() => resolveNative({ nativeBinary: '/does-not-exist/wdb-scrcpy-viewer' }), /Native SDL\/FFmpeg client is not built/);
+});

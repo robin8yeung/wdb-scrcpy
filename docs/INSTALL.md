@@ -1,0 +1,58 @@
+# 安装、更新和离线使用
+
+## 支持范围
+
+- 客户端：macOS 14+（arm64/x64）、Windows 10/11 x64（PowerShell 5.1、系统 .NET Framework 4.8）。
+- 被控端：官方 WDB Windows 服务端、解锁的普通用户桌面、FFmpeg 的 gdigrab/libx264。
+- 客户端运行时与原生动态库包含在发行包内。Windows ARM64、Linux 暂未打包。
+
+## 一行安装
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.sh | bash
+```
+
+```powershell
+irm https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.ps1 | iex
+```
+
+默认安装当前脚本对应的固定版本，不追随不明确的 nightly。安装先校验 Release 的 SHA256SUMS，再解压到临时目录，运行自带 Node 和原生 H.264 解码器离线自检，成功后才切换命令入口。
+
+| 平台 | 默认位置 |
+| --- | --- |
+| macOS 文件 | `~/.local/share/wdb-scrcpy/versions/<version>` |
+| macOS 命令 | `~/.local/bin/wdb-scrcpy` |
+| Windows 文件 | `%LOCALAPPDATA%\Programs\wdb-scrcpy\versions\<version>` |
+| Windows 命令 | `%LOCALAPPDATA%\Programs\wdb-scrcpy\bin\wdb-scrcpy.exe` |
+
+会添加当前用户 PATH；新开终端生效。不会修改系统 Node、npm、WDB、执行策略或安全软件。重复安装相同哈希版本可重复执行，哈希不同的同名版本不会覆盖。
+
+## 固定版本、路径与离线安装
+
+可设置 `WDB_SCRCPY_VERSION`、`WDB_SCRCPY_HOME`、`WDB_SCRCPY_BIN_DIR`。`WDB_SCRCPY_MODIFY_PATH=0` 禁止修改 PATH。macOS 可用 `WDB_SCRCPY_PROFILE` 指定 shell 配置文件。
+
+离线时，把平台压缩包和同一 Release 的 `SHA256SUMS.txt` 放到一个目录，再执行已取得的安装脚本：
+
+```sh
+WDB_SCRCPY_ASSET_DIR=/path/to/release bash install.sh
+```
+
+```powershell
+$env:WDB_SCRCPY_ASSET_DIR='D:\release'
+Get-Content .\install.ps1 -Raw | Invoke-Expression
+```
+
+离线模式同样验证校验和与原生解码器。重新运行一行安装即为更新；安装器只切换自己的命令入口，保留旧版本目录。安装失败时当前版本保留。
+
+## 首次连接
+
+```sh
+wdb-scrcpy connect <Windows-IP>:18766
+wdb-scrcpy --device <Windows-IP>:18766 --remote-ffmpeg 'C:\Program Files\wdb\runtime\ffmpeg.exe'
+```
+
+连接授权、临时许可、证书变化均按官方 WDB 处理。出现审批弹窗需要 Windows 操作者同意；证书变化不自动接受。目标锁屏/UAC/UIPI限制不通过 SYSTEM 回退绕过。
+
+`--doctor` 不联网、不接入桌面，只验证随包运行时、官方 WDB 模块和 H.264 原生解码。它通过不能证明目标网络或所有 GUI 功能可用。
+
+当前包为未公证/未使用发行证书签名的开发预览，企业安全策略可能限制执行；安装脚本不会自动移除系统保护或跳过系统授权。
