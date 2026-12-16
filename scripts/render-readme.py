@@ -18,11 +18,11 @@ def save(name,height,items):
     (out/(name+'.svg')).write_text(svg)
 
 save('overview',650,[image(55,45,80),text(158,102,'wdb-scrcpy',56,weight=700),text(60,160,'一行安装。一个命令。独立原生窗口。',28,'#526984'),
-    box(60,215,570,300,'#18283f','#18283f'),text(88,256,'TERMINAL',15,'#91a8c7',600),text(88,320,'$ wdb-scrcpy connect <IP>',23,'#d9e8ff',mono=True),text(88,372,'$ wdb-scrcpy --device <IP>',23,'#d9e8ff',mono=True),text(88,459,'官方 WDB 配对与加密连接',22,'#9fc0f2'),arrow(652,365,730,365),
+    box(60,215,570,300,'#18283f','#18283f'),text(88,256,'TERMINAL',15,'#91a8c7',600),text(88,320,'$ wdb connect <IP>:18766',23,'#d9e8ff',mono=True),text(88,372,'$ wdb-scrcpy',23,'#d9e8ff',mono=True),text(88,459,'官方 WDB 配对与加密连接',22,'#9fc0f2'),arrow(652,365,730,365),
     box(758,215,582,300),box(758,215,582,42,'#edf2f9','#dce5f0',18),text(785,243,'wdb-scrcpy · Windows',19,'#48607e',600),box(787,280,525,205,'#d8e6fb','#d8e6fb',10),image(1000,312,70),text(930,426,'SDL 原生桌面窗口',24,'#3a6092',600),
     text(65,581,'原生显示与输入',22,weight=600),text(480,581,'使用官方 WDB',22,weight=600),text(930,581,'运行环境随包提供',22,weight=600)])
 items=[text(50,58,'从安装到远程桌面，只走三步',31,weight=700)]
-cards=[(50,'01','一行安装','下载 · 校验 · 离线自检','不用配置 Node 或编译器'),(510,'02','首次连接','wdb-scrcpy connect <IP>','在 Windows 端同意连接'),(970,'03','打开窗口','wdb-scrcpy --device <IP>','原生窗口显示并控制桌面')]
+cards=[(50,'01','一行安装','下载 · 校验 · 离线自检','不用配置 Node 或编译器'),(510,'02','首次连接','wdb connect <IP>:18766','在 Windows 端同意连接'),(970,'03','打开窗口','wdb-scrcpy','自动部署 · 打开并控制桌面')]
 for x,num,title,line,note in cards:
     items += [box(x,95,380,210),text(x+24,139,num,30,'#598ae0',700),text(x+24,180,title,28,weight=600),text(x+24,228,line,17,'#3b5577'),text(x+24,274,note,18,'#72829a')]
 items += [arrow(445,195,490,195),arrow(905,195,950,195)]

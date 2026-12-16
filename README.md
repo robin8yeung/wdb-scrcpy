@@ -103,6 +103,6 @@ npm run test:native
 
 ## 七、许可与致谢
 
-项目代码：[MIT](LICENSE)。官方 WDB、Node、SDL2、FFmpeg 和图标分别保留自己的许可，见[第三方说明](THIRD-PARTY-NOTICES.md)。本工具使用 FFmpeg 库（LGPLv2.1+），对应源码与构建方式随[发行版](https://github.com/robin8yeung/wdb-scrcpy/releases)提供。
+项目代码：[MIT](LICENSE)。官方 WDB、Node、SDL2、FFmpeg 保留各自许可，见[第三方说明](THIRD-PARTY-NOTICES.md)。本工具使用 FFmpeg 库（LGPLv2.1+），对应源码与构建方式随[发行版](https://github.com/robin8yeung/wdb-scrcpy/releases)提供。
 
-应用图标由 [Icons8](https://icons8.com) 提供，使用项目所有者指定的原始 PNG；图标不属于项目 MIT 代码许可。以上配图是流程示意，不冒充真实界面截图。
+应用图标以“一扇打开的窗，连接远方的 Windows”为主题重新生成。以上配图是流程示意，不冒充真实界面截图。
