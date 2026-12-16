@@ -1,6 +1,6 @@
 'use strict';
 // The parent's pipe is the lifetime lease. EOF also arrives when the owner is
-// killed, so the public WDB forward process cannot outlive this session.
+// killed, so the public WDB command process cannot outlive this session.
 const { spawn } = require('node:child_process');
 const child = spawn(process.execPath, process.argv.slice(2), { stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true });
 let stopping = false, killTimer;

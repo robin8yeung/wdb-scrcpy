@@ -26,6 +26,17 @@ function Get-ReleaseAsset([string]$Name,[string]$Destination) {
         }
     }
 }
+function Move-OwnedPayload([string]$Source,[string]$Destination) {
+    # Windows scanners can briefly retain the freshly executed decoder/runtime.
+    # Retry the same atomic move; preserve the existing version on failure.
+    for ($attempt=0; $attempt -lt 16; $attempt++) {
+        try { Move-Item -LiteralPath $Source -Destination $Destination -ErrorAction Stop; return }
+        catch {
+            if ($attempt -eq 15 -or -not (Test-Path -LiteralPath $Source) -or (Test-Path -LiteralPath $Destination)) { throw }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+}
 try {
     $sums = Join-Path $work 'SHA256SUMS.txt'
     Get-ReleaseAsset 'SHA256SUMS.txt' $sums
@@ -62,7 +73,7 @@ try {
         if (-not (Test-Path -LiteralPath $marker) -or (Get-Content -LiteralPath $marker -Raw).Trim() -ne $expected) { throw 'Existing version differs; refusing to overwrite it' }
     } else {
         Set-Content -LiteralPath (Join-Path $payload '.archive-sha256') -Value $expected -Encoding ASCII
-        Move-Item -LiteralPath $payload -Destination $destination
+        Move-OwnedPayload $payload $destination
     }
     $launcher = Join-Path $binDirectory 'wdb-scrcpy.exe'
     $homeMarker = Join-Path $binDirectory '.wdb-scrcpy-home'
