@@ -23,7 +23,7 @@ get_asset() {
     cp -- "$WDB_SCRCPY_ASSET_DIR/$1" "$2"
   else
     [[ "$BASE" = https://* ]] || { echo 'Release downloads require HTTPS' >&2; exit 1; }
-    curl --fail --location --proto '=https' --proto-redir '=https' --tlsv1.2 --retry 2 --output "$2" "$BASE/$1"
+    curl --fail --location --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 15 --max-time 300 --retry 2 --output "$2" "$BASE/$1"
   fi
 }
 get_asset SHA256SUMS.txt "$WORK/SHA256SUMS.txt"

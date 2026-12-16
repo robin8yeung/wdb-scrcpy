@@ -37,4 +37,8 @@ for (const command of [args, ['--build', buildDirectory, '--config', 'Release', 
 }
 const binary = process.platform === 'darwin' ? path.join(output, 'wdb-scrcpy-viewer.app/Contents/MacOS/wdb-scrcpy-viewer') : path.join(output, 'wdb-scrcpy-viewer' + (process.platform === 'win32' ? '.exe' : ''));
 if (!fs.existsSync(binary)) throw new Error('Native build produced no viewer executable');
+if (process.platform === 'win32' && process.env.WDB_SCRCPY_SDK) {
+  const dlls = path.join(process.env.WDB_SCRCPY_SDK, 'bin');
+  for (const file of fs.readdirSync(dlls).filter(file => file.toLowerCase().endsWith('.dll'))) fs.copyFileSync(path.join(dlls, file), path.join(output, file));
+}
 console.log('Built native client: ' + binary);

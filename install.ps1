@@ -20,7 +20,10 @@ function Get-ReleaseAsset([string]$Name,[string]$Destination) {
     else {
         if (-not $baseUrl.StartsWith('https://')) { throw 'Release downloads require HTTPS' }
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/' + $Name) -OutFile $Destination
+        for ($attempt=1; $attempt -le 3; $attempt++) {
+            try { Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/' + $Name) -OutFile $Destination -TimeoutSec 300; return }
+            catch { if ($attempt -eq 3) { throw }; Start-Sleep -Seconds (2 * $attempt) }
+        }
     }
 }
 try {

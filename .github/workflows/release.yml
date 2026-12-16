@@ -6,6 +6,9 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   client:
     strategy:
@@ -48,7 +51,7 @@ jobs:
           python3 -m venv .runtime/build-tools
           .runtime/build-tools/bin/pip install cmake==3.31.6 ninja==1.11.1.3
           echo "$PWD/.runtime/build-tools/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         id: sdk
         with:
           path: |
@@ -64,7 +67,7 @@ jobs:
         run: |
           set -euo pipefail
           npm ci --ignore-scripts
-          if [ "$SDK_CACHED" != true ]; then bash scripts/build-release-deps.sh; fi
+          if [ "$SDK_CACHED" != true ]; then bash scripts/build-release-deps.sh; touch .runtime/release-deps/sdk.complete; fi
           export WDB_SCRCPY_SDK="$PWD/.runtime/release-deps/$WDB_SCRCPY_ARCH/dest/wdb-scrcpy-sdk"
           npm run build:native
           npm test
@@ -83,7 +86,7 @@ jobs:
           set -euo pipefail
           export CMAKE_GENERATOR=Ninja
           npm ci --ignore-scripts
-          if [ "$SDK_CACHED" != true ]; then bash scripts/build-release-deps.sh; fi
+          if [ "$SDK_CACHED" != true ]; then bash scripts/build-release-deps.sh; touch .runtime/release-deps/sdk.complete; fi
           export WDB_SCRCPY_SDK="$(cygpath -m "$PWD/.runtime/release-deps/x64/dest/wdb-scrcpy-sdk")"
           npm run build:native
           node --test tests/cli-entry.test.js tests/protocol.test.js tests/wdb.test.js tests/native-viewer.test.js tests/lifecycle.test.js
@@ -92,6 +95,13 @@ jobs:
           npm run package:client
           node scripts/write-checksums.js
           node scripts/smoke-install.js
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        if: always() && steps.sdk.outputs.cache-hit != 'true' && hashFiles('.runtime/release-deps/sdk.complete') != ''
+        with:
+          path: |
+            .runtime/release-deps
+            .runtime/release-cache
+          key: sdk-${{ matrix.key }}-${{ hashFiles('packaging/dependencies.json', 'scripts/build-release-deps.sh') }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: client-${{ matrix.key }}
@@ -117,9 +127,24 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           test "$(node -p 'require("./package.json").version')" = "$version"
-          for platform in darwin-arm64 darwin-x64 win32-x64; do
-            ls "dist/wdb-scrcpy-$version-$platform."* > /dev/null
-          done
+          test -s "dist/wdb-scrcpy-$version-darwin-arm64.tar.gz"
+          test -s "dist/wdb-scrcpy-$version-darwin-x64.tar.gz"
+          test -s "dist/wdb-scrcpy-$version-win32-x64.zip"
           node scripts/write-checksums.js
           (cd dist && sha256sum --check SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --prerelease --title "$GITHUB_REF_NAME · Developer preview" --notes-file docs/RELEASE-NOTES.md
+  online-install:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel, windows-2022]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Install from documented public one-liner
+        env:
+          WDB_SCRCPY_ONLINE: '1'
+        run: node scripts/smoke-install.js

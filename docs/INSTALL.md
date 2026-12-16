@@ -56,3 +56,5 @@ wdb-scrcpy --device <Windows-IP>:18766 --remote-ffmpeg 'C:\Program Files\wdb\run
 `--doctor` 不联网、不接入桌面，只验证随包运行时、官方 WDB 模块和 H.264 原生解码。它通过不能证明目标网络或所有 GUI 功能可用。
 
 当前包为未公证/未使用发行证书签名的开发预览，企业安全策略可能限制执行；安装脚本不会自动移除系统保护或跳过系统授权。
+
+本工具使用 FFmpeg 库（LGPLv2.1+），对应源码、许可及构建方式与[发行版](https://github.com/robin8yeung/wdb-scrcpy/releases)一同提供。
