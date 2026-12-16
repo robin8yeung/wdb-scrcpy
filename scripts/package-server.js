@@ -22,6 +22,8 @@ const pins = require('../packaging/dependencies.json');
 const ff = run(path.join(stage, 'ffmpeg.exe'), ['-hide_banner', '-version']);
 if (!ff.includes('ffmpeg version ' + pins.serverFfmpeg.version) || ff.includes('--enable-gpl') || ff.includes('--enable-nonfree')) throw new Error('Unexpected server FFmpeg build');
 fs.copyFileSync(path.join(root, '.runtime/server-deps/ffmpeg-' + pins.serverFfmpeg.version + '/COPYING.LGPLv2.1'), path.join(stage, 'FFmpeg-LGPL-2.1.txt'));
+fs.copyFileSync(path.join(root, '.runtime/server-deps/libvpl-' + pins.libvpl.version + '/LICENSE'), path.join(stage, 'Intel-VPL-LICENSE.txt'));
+fs.copyFileSync(path.join(root, '.runtime/server-deps/libvpl-' + pins.libvpl.version + '/third-party-programs.txt'), path.join(stage, 'Intel-VPL-third-party-programs.txt'));
 fs.copyFileSync(path.join(root, 'LICENSE'), path.join(stage, 'LICENSE'));
 const files = fs.readdirSync(stage).sort().map(name => ({ path: name, sha256: hash(path.join(stage, name)) }));
 const archive = 'wdb-scrcpy-server-' + version + '-win32-x64.zip';
@@ -31,5 +33,6 @@ run('powershell.exe', ['-NoProfile', '-Command', `Compress-Archive -Path ${quote
 const sha256 = hash(destination);
 fs.writeFileSync(path.join(output, 'server.json'), JSON.stringify({ schema: 1, version, archive, sha256, id: version + '-' + sha256.slice(0, 16), files }, null, 2));
 fs.copyFileSync(path.join(root, '.runtime/release-cache', pins.serverFfmpeg.file), path.join(output, pins.serverFfmpeg.file));
+fs.copyFileSync(path.join(root, '.runtime/release-cache', pins.libvpl.file), path.join(output, pins.libvpl.file));
 fs.copyFileSync(path.join(root, 'packaging/patches/ffmpeg-d3d11-scale.patch'), path.join(output, 'ffmpeg-d3d11-scale.patch'));
 console.log(JSON.stringify({ archive, sha256, files: files.length }));

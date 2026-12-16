@@ -220,17 +220,31 @@ namespace WdbScrcpy {
                 double scale=maxSize == 0 ? 1.0 : Math.Min(1.0,(double)maxSize/Math.Max(Bounds.Width,Bounds.Height));
                 int width=Math.Max(2,((int)(Bounds.Width*scale)/2)*2), height=Math.Max(2,((int)(Bounds.Height*scale)/2)*2);
                 if(width>8192 || height>8192) throw new InvalidOperationException("Unsupported capture dimensions; use --max-size");
-                string prefix=String.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "-hide_banner -loglevel warning -f lavfi -i \"ddagrab=output_idx={0}:framerate={1}:dup_frames=0,scale_d3d11=width={2}:height={3}:format=nv12,hwdownload,format=nv12\" -an -c:v h264_mf -flags +low_delay -rate_control cbr -scenario display_remoting -b:v {4} -g {5} -bf 0",
-                    monitor,fps,width,height,bitrate,Math.Max(1,(int)Math.Ceiling(fps)));
-                string backend="media-foundation-hardware", probeError;
-                bool hardware=ProbeEncoder(ffmpeg,prefix.Replace(":dup_frames=0",":dup_frames=1")+" -hw_encoding 1 -frames:v 4 -f null -",out probeError);
-                if(!hardware) {
-                    Console.Error.WriteLine("Hardware encoder unavailable: " + probeError + "; checking system software encoder");
-                    backend="media-foundation-software";
-                    if(!ProbeEncoder(ffmpeg,prefix.Replace(":dup_frames=0",":dup_frames=1")+" -hw_encoding 0 -frames:v 4 -f null -",out probeError)) throw new InvalidOperationException("ENCODER_UNAVAILABLE: " + probeError);
+                string capture=String.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "-hide_banner -loglevel warning -f lavfi -i \"ddagrab=output_idx={0}:framerate={1}:dup_frames=0,scale_d3d11=width={2}:height={3}:format=nv12",
+                    monitor,fps,width,height);
+                string rate=String.Format(System.Globalization.CultureInfo.InvariantCulture," -b:v {0} -g {1} -bf 0",bitrate,Math.Max(1,(int)Math.Ceiling(fps)));
+                string qsvOptions=" -an -c:v h264_qsv -preset veryfast -look_ahead 0 -async_depth 1"+rate;
+                string prefix=capture+",hwmap=derive_device=qsv,format=qsv\""+qsvOptions;
+                string backend="quick-sync-gpu", probeError;
+                bool found=ProbeEncoder(ffmpeg,prefix.Replace(":dup_frames=0",":dup_frames=1")+" -frames:v 4 -f null -",out probeError);
+                if(!found) {
+                    Console.Error.WriteLine("Quick Sync GPU mapping unavailable: "+probeError);
+                    prefix=capture+",hwdownload,format=nv12\""+qsvOptions; backend="quick-sync";
+                    found=ProbeEncoder(ffmpeg,prefix.Replace(":dup_frames=0",":dup_frames=1")+" -frames:v 4 -f null -",out probeError);
                 }
-                string args=prefix+(hardware?" -hw_encoding 1":" -hw_encoding 0")+" -fps_mode passthrough -movflags +frag_keyframe+empty_moov+default_base_moof -frag_duration 33333 -flush_packets 1 -progress pipe:2 -stats_period 1 -f mp4 pipe:1";
+                if(!found) {
+                    string mf=capture+",hwdownload,format=nv12\" -an -c:v h264_mf -flags +low_delay -rate_control cbr -scenario display_remoting"+rate;
+                    prefix=mf+" -hw_encoding 1"; backend="media-foundation-hardware";
+                    found=ProbeEncoder(ffmpeg,prefix.Replace(":dup_frames=0",":dup_frames=1")+" -frames:v 4 -f null -",out probeError);
+                    if(!found) {
+                        Console.Error.WriteLine("Hardware encoder unavailable: "+probeError+"; checking system software encoder");
+                        prefix=mf+" -hw_encoding 0"; backend="media-foundation-software";
+                        found=ProbeEncoder(ffmpeg,prefix.Replace(":dup_frames=0",":dup_frames=1")+" -frames:v 4 -f null -",out probeError);
+                    }
+                }
+                if(!found) throw new InvalidOperationException("ENCODER_UNAVAILABLE: " + probeError);
+                string args=prefix+" -fps_mode passthrough -movflags +frag_keyframe+empty_moov+default_base_moof -frag_duration 33333 -flush_packets 1 -progress pipe:2 -stats_period 1 -f mp4 pipe:1";
                 Encoder=new Process { StartInfo=new ProcessStartInfo(ffmpeg,args) { UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,RedirectStandardInput=true } };
                 string diagnostics="";
                 Encoder.ErrorDataReceived+=(s,e)=>{

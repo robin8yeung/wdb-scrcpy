@@ -22,6 +22,9 @@ jobs:
             make perl patch
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         id: sdk
         with:

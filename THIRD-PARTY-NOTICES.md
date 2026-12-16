@@ -9,6 +9,7 @@ The project's own code license does not replace the licenses below.
 | Node.js portable runtime | 24.15.0 | Node.js license and included third-party notices — https://nodejs.org/dist/v24.15.0/ |
 | SDL2 | 2.32.10 | zlib — https://github.com/libsdl-org/SDL/tree/release-2.32.10 |
 | FFmpeg decoder libraries | 7.0.2 | LGPL-2.1-or-later — https://ffmpeg.org/ |
+| Intel VPL dispatcher | 2.17.0 | MIT — https://github.com/intel/libvpl |
 | FFmpeg desktop capture/encoder | 9.0.3, D3D11 compatibility patch | LGPL-2.1-or-later — https://ffmpeg.org/ |
 
 Windows runtime DLL closures may include MinGW-w64 winpthreads (MIT and BSD-3-Clause). Its complete upstream COPYING is included beside `libwinpthread-1.dll` as `winpthreads-LICENSE.txt`; the DLL and notice come from the same MSYS2 UCRT64 toolchain installation.

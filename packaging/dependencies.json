@@ -31,5 +31,11 @@
     "url": "https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz",
     "file": "ffmpeg-9.0.3.tar.xz",
     "sha256": "ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da"
+  },
+  "libvpl": {
+    "version": "2.17.0",
+    "file": "libvpl-2.17.0.tar.gz",
+    "url": "https://github.com/intel/libvpl/archive/refs/tags/v2.17.0.tar.gz",
+    "sha256": "4de3e2faf1e8307fb282e4a43f443191810f6a6b0a484fffa7995ba1c814c6ec"
   }
 }

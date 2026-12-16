@@ -134,6 +134,7 @@ async function main() {
     else run('tar', ['-czf', asset, '-C', stageParent, name]);
     const digest = hash(asset); fs.writeFileSync(asset + '.sha256', `${digest}  ${path.basename(asset)}\n`);
     for (const source of [pins.ffmpeg, pins.sdl2]) copy(path.join(cache, source.file), path.join(dist, source.file));
+    copy(path.join(root, 'resources/server', pins.libvpl.file), path.join(dist, pins.libvpl.file));
     copy(path.join(root, 'resources/server', pins.serverFfmpeg.file), path.join(dist, pins.serverFfmpeg.file));
     copy(path.join(root, 'packaging/patches/ffmpeg-d3d11-scale.patch'), path.join(dist, 'ffmpeg-d3d11-scale.patch'));
     copy(server.archive, path.join(dist, server.manifest.archive));

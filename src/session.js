@@ -99,7 +99,7 @@ class Session extends EventEmitter {
     });
     this.checkOpen();
     const socket = this.socket;
-    socket.setTimeout(20000, () => this.fail(new Error('Agent media timed out')));
+    socket.setTimeout(45000, () => this.fail(new Error('Agent media timed out')));
     socket.setNoDelay(true);
     socket.on('error', error => this.fail(error));
     socket.once('close', () => this.fail(new Error('Agent disconnected')));
@@ -113,7 +113,7 @@ class Session extends EventEmitter {
         if (message.type === TYPES.HELLO) {
           const hello = JSON.parse(message.payload);
           if (this.hello || hello.version !== 1 || hello.codec !== 'h264' || !Number.isInteger(hello.width) || !Number.isInteger(hello.height) || hello.width < 2 || hello.height < 2 || hello.width > 8192 || hello.height > 8192) throw new Error('Invalid agent handshake');
-          this.hello = true; this.emit('log', `${hello.capture || 'capture'} → ${hello.scaling || 'scaling'} → ${hello.encoder || 'h264'}; ${hello.width}x${hello.height}`); this.emit('hello', hello);
+          this.hello = true; socket.setTimeout(20000); this.emit('log', `${hello.capture || 'capture'} → ${hello.scaling || 'scaling'} → ${hello.encoder || 'h264'}; ${hello.width}x${hello.height}`); this.emit('hello', hello);
         } else if (message.type === TYPES.VIDEO && this.hello) this.emit('video', message.payload);
         else if (message.type === TYPES.STATS && this.hello) this.emit('server-stats', JSON.parse(message.payload));
         else throw new Error('Unexpected agent message');
