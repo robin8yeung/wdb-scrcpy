@@ -1,0 +1,49 @@
+packaging/patches/libvpl-mingw-crt.patch
+  8137335461988282 1-11
+native-client/main.c
+  8137335461988282 23-25,244-246
+.github/workflows/server.yml
+  8137335461988282 51-60
+scripts/build-native.js
+  8137335461988282 14,28-32
+scripts/build-server-deps.sh
+  8137335461988282 21-22
+native-client/CMakeLists.txt
+  8137335461988282 33-34
+native-client/macos-icon.m
+  8137335461988282 1-33
+scripts/package-client.js
+  8137335461988282 52,139
+scripts/package-server.js
+  8137335461988282 39-40
+.github/workflows/release.yml
+  8137335461988282 39-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.9.6",
+  "base_commit_sha": "4b036c0dd6a5eea9ac7fc39751ab0d32f32092a3",
+  "prompts": {
+    "8137335461988282": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27df2-83e9-7150-b533-a95e1e4d42f3",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Yang.YueBin <yangyuebin@cvte.com>",
+      "messages": [],
+      "total_additions": 84,
+      "total_deletions": 13,
+      "accepted_lines": 81,
+      "overriden_lines": 0,
+      "messages_url": "https://gitai.cvte.com/cas/414269f2c334fac375924cd515f5b319b836a4f56c16d722aa7dc8dd8e30a67e",
+      "token_usage": {
+        "input_tokens": 1107852,
+        "output_tokens": 471249,
+        "cache_read_tokens": 140520715,
+        "cache_creation_tokens": null,
+        "total_cost": null
+      }
+    }
+  }
+}
