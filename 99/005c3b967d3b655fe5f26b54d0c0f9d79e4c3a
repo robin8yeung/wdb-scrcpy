@@ -1,0 +1,55 @@
+docs/DEVELOPMENT.md
+  8137335461988282 54
+tests/install.test.js
+  8137335461988282 9-10,22,32,40,46,54
+src/doctor.js
+  8137335461988282 9,25
+THIRD-PARTY-NOTICES.md
+  8137335461988282 14-15
+tests/lifecycle.test.js
+  8137335461988282 72
+bin/wdb-scrcpy.js
+  8137335461988282 61-62,70-71
+src/session.js
+  8137335461988282 79-84,146
+src/wdb.js
+  8137335461988282 22-23
+scripts/package-client.js
+  8137335461988282 64-68
+tests/wdb.test.js
+  8137335461988282 27-29,35-37
+tests/cli-entry.test.js
+  8137335461988282 12-17
+packaging/patches/ffmpeg-d3d11-scale.patch
+  8137335461988282 3-20
+native-client/main.c
+  8137335461988282 235-236
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.9.6",
+  "base_commit_sha": "99005c3b967d3b655fe5f26b54d0c0f9d79e4c3a",
+  "prompts": {
+    "8137335461988282": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27df2-83e9-7150-b533-a95e1e4d42f3",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Yang.YueBin <yangyuebin@cvte.com>",
+      "messages": [],
+      "total_additions": 63,
+      "total_deletions": 51,
+      "accepted_lines": 63,
+      "overriden_lines": 0,
+      "messages_url": "https://gitai.cvte.com/cas/5a18810f50b0761f4fb6ffac112ee5c8c180e678dd8b140d74c98d333bcd8ef0",
+      "token_usage": {
+        "input_tokens": 1006944,
+        "output_tokens": 432089,
+        "cache_read_tokens": 125805309,
+        "cache_creation_tokens": null,
+        "total_cost": null
+      }
+    }
+  }
+}
