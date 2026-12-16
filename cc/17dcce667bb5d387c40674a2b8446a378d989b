@@ -1,0 +1,43 @@
+docs/INSTALL.md
+  8137335461988282 59-60
+install.ps1
+  8137335461988282 23-26
+scripts/build-native.js
+  8137335461988282 40-43
+install.sh
+  8137335461988282 26
+README.md
+  8137335461988282 106
+.github/workflows/release.yml
+  8137335461988282 9-11,54,70,89,98-104,130-132,136-150
+scripts/smoke-install.js
+  8137335461988282 9,11-13,25-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.9.6",
+  "base_commit_sha": "cc17dcce667bb5d387c40674a2b8446a378d989b",
+  "prompts": {
+    "8137335461988282": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27df2-83e9-7150-b533-a95e1e4d42f3",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Yang.YueBin <yangyuebin@cvte.com>",
+      "messages": [],
+      "total_additions": 55,
+      "total_deletions": 12,
+      "accepted_lines": 55,
+      "overriden_lines": 0,
+      "messages_url": "https://gitai.cvte.com/cas/737b27623b60e3bf442fa277d4e3dfa310753bb56442ec13929e3c9263bf5eb7",
+      "token_usage": {
+        "input_tokens": 725753,
+        "output_tokens": 342000,
+        "cache_read_tokens": 103945728,
+        "cache_creation_tokens": null,
+        "total_cost": null
+      }
+    }
+  }
+}
