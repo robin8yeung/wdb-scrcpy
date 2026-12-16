@@ -1,0 +1,58 @@
+scripts/package-server.js
+  8137335461988282 41-42
+packaging/patches/ffmpeg-ddagrab-single-copy.patch
+  8137335461988282 1-143
+scripts/package-client.js
+  8137335461988282 139
+scripts/build-server-deps.sh
+  8137335461988282 36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.9.6",
+  "base_commit_sha": "830aa36897874546f9162b83528e40ab25e56b6e",
+  "prompts": {
+    "8137335461988282": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27df2-83e9-7150-b533-a95e1e4d42f3",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Yang.YueBin <yangyuebin@cvte.com>",
+      "messages": [],
+      "total_additions": 185,
+      "total_deletions": 14,
+      "accepted_lines": 190,
+      "overriden_lines": 0,
+      "messages_url": "https://gitai.cvte.com/cas/cd52738fa64e36e0a6aa86c480dd33195809b3e6d0d43562f6f2665cb55abf5a",
+      "token_usage": {
+        "input_tokens": 1219122,
+        "output_tokens": 534672,
+        "cache_read_tokens": 157381833,
+        "cache_creation_tokens": null,
+        "total_cost": null
+      }
+    },
+    "9f76f5f1340e4314": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27ed4-96a1-76f2-9f18-c3a22388b6e6",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Yang.YueBin <yangyuebin@cvte.com>",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 0,
+      "overriden_lines": 0,
+      "messages_url": "https://gitai.cvte.com/cas/fe5f0fe7ac445aea6f5a02825e9ba8bf21ffac3cc45fb23f605fdbd21f9d6056",
+      "token_usage": {
+        "input_tokens": 368478,
+        "output_tokens": 929,
+        "cache_read_tokens": 729768,
+        "cache_creation_tokens": null,
+        "total_cost": null
+      }
+    }
+  }
+}
