@@ -11,7 +11,11 @@ const sdk = path.join(root, '.runtime/server-deps/dest/wdb-scrcpy-server-sdk');
 fs.rmSync(stage, { recursive: true, force: true }); fs.mkdirSync(stage, { recursive: true }); fs.mkdirSync(output, { recursive: true });
 function run(exe, args) {
   const r = spawnSync(exe, args, { encoding: 'utf8' });
-  if (r.status !== 0) throw new Error((r.stdout + r.stderr + (r.error?.message || '')).slice(-4000));
+  if (r.status !== 0) {
+    const diagnostic = r.stdout + r.stderr + (r.error?.message || '');
+    const errors = diagnostic.split(/\r?\n/).filter(line => /(?:fatal error|error C\d+|error LNK\d+|CMake Error)/.test(line)).slice(0, 16);
+    throw new Error(errors.join('\n') + '\n' + diagnostic.slice(-2000));
+  }
   return r.stdout;
 }
 const compiler = path.join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe');

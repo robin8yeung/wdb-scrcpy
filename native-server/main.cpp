@@ -7,6 +7,7 @@
 #include <windows.graphics.directx.direct3d11.interop.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Graphics.Capture.h>
+#include <winrt/Windows.Graphics.DirectX.h>
 #include <winrt/Windows.Graphics.DirectX.Direct3D11.h>
 #include <io.h>
 #include <fcntl.h>
@@ -33,8 +34,8 @@ extern "C" {
 #include <libavfilter/buffersink.h>
 }
 using namespace winrt;
-using namespace Windows::Graphics::Capture;
-using namespace Windows::Graphics::DirectX;
+using namespace winrt::Windows::Graphics::Capture;
+using namespace winrt::Windows::Graphics::DirectX;
 static void check_av(int result,const char *action) {
     if(result<0){char message[AV_ERROR_MAX_STRING_SIZE];av_strerror(result,message,sizeof(message));throw std::runtime_error(std::string(action)+": "+message);}
 }
@@ -76,7 +77,7 @@ public:
         if(auto multi=device.try_as<ID3D10Multithread>())multi->SetMultithreadProtected(TRUE);
         auto dxgi=device.as<IDXGIDevice>();com_ptr<IInspectable> inspectable;
         check_hresult(CreateDirect3D11DeviceFromDXGIDevice(dxgi.get(),inspectable.put()));
-        auto rt_device=inspectable.as<Windows::Graphics::DirectX::Direct3D11::IDirect3DDevice>();
+        auto rt_device=inspectable.as<winrt::Windows::Graphics::DirectX::Direct3D11::IDirect3DDevice>();
         auto interop=get_activation_factory<GraphicsCaptureItem,IGraphicsCaptureItemInterop>();
         check_hresult(interop->CreateForMonitor(monitor,guid_of<GraphicsCaptureItem>(),put_abi(item)));
         auto size=item.Size();width=size.Width;height=size.Height;
@@ -117,7 +118,7 @@ public:
             frame=std::move(state->latest);state->latest=nullptr;}
         if(!frame){if(wait)throw std::runtime_error("CAPTURE_UNAVAILABLE: no desktop frames");return false;}
         auto size=frame.ContentSize();if(size.Width!=width||size.Height!=height){frame.Close();throw std::runtime_error("DISPLAY_CHANGED: restart with current monitor layout");}
-        auto access=frame.Surface().as<IDirect3DDxgiInterfaceAccess>();com_ptr<ID3D11Texture2D> texture;
+        auto access=frame.Surface().as<::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();com_ptr<ID3D11Texture2D> texture;
         check_hresult(access->GetInterface(__uuidof(ID3D11Texture2D),texture.put_void()));
         av_frame_unref(destination);check_av(av_hwframe_get_buffer(frames.p,destination,0),"Allocate capture frame");
         D3D11_BOX box{0,0,0,static_cast<UINT>(width),static_cast<UINT>(height),1};
