@@ -28,7 +28,7 @@ for x,num,title,line,note in cards:
 items += [arrow(445,195,490,195),arrow(905,195,950,195)]
 save('quick-start',355,items)
 items=[text(50,58,'wdb 通道，独立桌面端',31,weight=700)]
-for x,title,lines in [(50,'你的电脑',['CLI + SDL / FFmpeg','原生窗口 · 键鼠 · 文本粘贴']), (515,'wdb fork',['配对与授权 · TLS','上传 · 普通用户 shell · 转发']), (980,'Windows 桌面端',['本项目临时进程','FFmpeg 采集 · Windows 输入'])]:
+for x,title,lines in [(50,'你的电脑',['CLI + SDL / FFmpeg','原生窗口 · 键鼠 · 文本粘贴']), (515,'wdb fork',['配对与授权 · TLS','上传 · 普通用户 shell · 转发']), (980,'Windows 桌面端',['本项目临时进程','WGC 采集 · GPU 编码 · 输入'])]:
     items += [box(x,110,370,220),text(x+22,161,title,28,weight=600),text(x+22,225,lines[0],22,'#48607e'),text(x+22,278,lines[1],18,'#72829a')]
 items += [arrow(435,215,495,215),arrow(900,215,960,215),text(65,389,'客户端包自带运行时',20,'#456482'),text(530,389,'保留证书校验和连接同意',20,'#456482'),text(995,389,'普通登录用户运行',20,'#456482')]
 save('architecture',445,items)
