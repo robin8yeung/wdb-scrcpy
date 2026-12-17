@@ -8,6 +8,11 @@ const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'wdb-release-install-'))
 const installRoot = path.join(temporary, 'Install Space 中文'), bin = path.join(temporary, 'Command Space 中文');
 const env = { ...process.env, PATH: process.platform === 'win32' ? `${process.env.SystemRoot}\\System32;${process.env.SystemRoot}` : '/usr/bin:/bin:/usr/sbin:/sbin', WDB_SCRCPY_HOME: installRoot, WDB_SCRCPY_BIN_DIR: bin, WDB_SCRCPY_ASSET_DIR: path.join(root, 'dist'), WDB_SCRCPY_MODIFY_PATH: '0', DYLD_LIBRARY_PATH: '', DYLD_FALLBACK_LIBRARY_PATH: '', LD_LIBRARY_PATH: '' };
 const executable = process.platform === 'win32' ? path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe') : 'bash';
+// The workflow may start in PowerShell 7, whose module paths must not leak into
+// the Windows PowerShell 5.1 process used to verify our minimum supported shell.
+if (process.platform === 'win32') {
+  for (const key of Object.keys(env)) if (key.toLowerCase() === 'psmodulepath') delete env[key];
+}
 const online = process.env.WDB_SCRCPY_ONLINE === '1';
 if (online) delete env.WDB_SCRCPY_ASSET_DIR;
 const args = online ? (process.platform === 'win32' ? ['-NoProfile', '-Command', "irm https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.ps1 | iex"] : ['-c', 'set -o pipefail; curl -fsSL https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.sh | bash']) : process.platform === 'win32' ? ['-NoProfile', '-Command', fs.readFileSync(path.join(root, 'install.ps1'), 'utf8')] : [path.join(root, 'install.sh')];

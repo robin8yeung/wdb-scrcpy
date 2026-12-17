@@ -144,15 +144,4 @@ jobs:
   online-install:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: publish
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-26, macos-15-intel, windows-2022]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - name: Install from documented public one-liner
-        env:
-          WDB_SCRCPY_ONLINE: '1'
-        run: node scripts/smoke-install.js
+    uses: ./.github/workflows/install.yml
