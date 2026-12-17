@@ -168,7 +168,7 @@ namespace WdbScrcpy {
                 Encoder.Start(); OwnEncoder();
                 var stdout=Encoder.StandardOutput.ReadToEndAsync(); var stderr=Encoder.StandardError.ReadToEndAsync();
                 if(!Encoder.WaitForExit(8000)) { Encoder.Kill(); Encoder.WaitForExit(2000); diagnostics="probe timed out"; return false; }
-                diagnostics="exit " + Encoder.ExitCode + ": " + stderr.Result;
+                diagnostics=Encoder.ExitCode==0 ? stdout.Result.Trim() : "exit " + Encoder.ExitCode + ": " + stderr.Result;
                 if(diagnostics.Length>2048) diagnostics=diagnostics.Substring(diagnostics.Length-2048);
                 return Encoder.ExitCode==0;
             } finally {
@@ -176,14 +176,6 @@ namespace WdbScrcpy {
                 Encoder.Dispose(); Encoder=null;
                 if(EncoderJob!=IntPtr.Zero) { CloseHandle(EncoderJob); EncoderJob=IntPtr.Zero; }
             }
-        }
-        static bool ProbeQuickSync(string ffmpeg,ref string prefix,out string diagnostics) {
-            string original=prefix; diagnostics="";
-            foreach(int mode in new int[] {1,0}) {
-                string candidate=original+" -low_power "+mode;
-                if(ProbeEncoder(ffmpeg,candidate+" -frames:v 4 -f null -",out diagnostics)) { prefix=candidate; return true; }
-            }
-            return false;
         }
         [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct MONITORINFOEX {
             public int size; public RECT monitor,work; public uint flags;
@@ -234,42 +226,17 @@ namespace WdbScrcpy {
                 double scale=maxSize == 0 ? 1.0 : Math.Min(1.0,(double)maxSize/Math.Max(Bounds.Width,Bounds.Height));
                 int width=Math.Max(2,((int)(Bounds.Width*scale)/2)*2), height=Math.Max(2,((int)(Bounds.Height*scale)/2)*2);
                 if(width>8192 || height>8192) throw new InvalidOperationException("Unsupported capture dimensions; use --max-size");
-                // Keep the capture cadence even on an unchanged desktop. With
-                // event-only frames, encoder/filter stages may hold the latest
-                // interaction until a later desktop update (hundreds of ms).
-                string source=String.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "-hide_banner -loglevel warning -f lavfi -i \"ddagrab=output_idx={0}:framerate={1}:draw_mouse={2}:dup_frames=1",monitor,fps,readOnly?1:0);
-                string capture=source+String.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    ",scale_d3d11=width={0}:height={1}:format=nv12",width,height);
-                string rate=String.Format(System.Globalization.CultureInfo.InvariantCulture," -b:v {0} -g {1} -bf 0",bitrate,Math.Max(1,(int)Math.Ceiling(fps)));
-                string qsvOptions=" -an -c:v h264_qsv -preset veryfast -look_ahead 0 -async_depth 1"+rate;
-                string prefix=source+String.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    ",hwmap=derive_device=qsv,format=qsv,vpp_qsv=w={0}:h={1}:format=nv12:async_depth=1\"",width,height)+qsvOptions;
-                string backend="quick-sync-vpp", scaler="quick-sync", probeError;
-                bool found=ProbeQuickSync(ffmpeg,ref prefix,out probeError);
-                if(!found) {
-                    Console.Error.WriteLine("Quick Sync scaling unavailable: "+probeError);
-                    prefix=capture+",hwmap=derive_device=qsv,format=qsv\""+qsvOptions;
-                    backend="quick-sync-gpu"; scaler="direct3d11";
-                    found=ProbeQuickSync(ffmpeg,ref prefix,out probeError);
-                }
-                if(!found) {
-                    Console.Error.WriteLine("Quick Sync GPU mapping unavailable: "+probeError);
-                    prefix=capture+",hwdownload,format=nv12\""+qsvOptions; backend="quick-sync";
-                    found=ProbeQuickSync(ffmpeg,ref prefix,out probeError);
-                }
-                if(!found) {
-                    string mf=capture+",hwdownload,format=nv12\" -an -c:v h264_mf -flags +low_delay -rate_control cbr -scenario display_remoting"+rate;
-                    prefix=mf+" -hw_encoding 1"; backend="media-foundation-hardware";
-                    found=ProbeEncoder(ffmpeg,prefix+" -frames:v 4 -f null -",out probeError);
-                    if(!found) {
-                        Console.Error.WriteLine("Hardware encoder unavailable: "+probeError+"; checking system software encoder");
-                        prefix=mf+" -hw_encoding 0"; backend="media-foundation-software";
-                        found=ProbeEncoder(ffmpeg,prefix+" -frames:v 4 -f null -",out probeError);
-                    }
-                }
-                if(!found) throw new InvalidOperationException("ENCODER_UNAVAILABLE: " + probeError);
-                string args=prefix+" -fps_mode passthrough -flush_packets 1 -progress pipe:2 -stats_period 1 -f nut pipe:1";
+                string captureArgs=String.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "--monitor {0} --fps {1} --bitrate {2} --max-size {3} --cursor {4}",monitor,fps,bitrate,maxSize,readOnly?1:0);
+                string metadata;
+                if(!ProbeEncoder(ffmpeg,captureArgs+" --probe",out metadata)) throw new InvalidOperationException("ENCODER_UNAVAILABLE: "+metadata);
+                var selected=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(metadata);
+                string mode=Convert.ToString(selected["mode"]);
+                if(!new HashSet<string> {"qsv-gpu-low-power","qsv-gpu","qsv-download-low-power","qsv-download","mf-hardware","mf-software"}.Contains(mode) ||
+                    Convert.ToString(selected["capture"])!="windows-graphics-capture" || Convert.ToInt32(selected["width"])!=width || Convert.ToInt32(selected["height"])!=height)
+                    throw new InvalidDataException("Invalid native capture metadata");
+                string backend=Convert.ToString(selected["encoder"]),scaler=Convert.ToString(selected["scaling"]);
+                string args=captureArgs+" --mode "+mode;
                 Encoder=new Process { StartInfo=new ProcessStartInfo(ffmpeg,args) { UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,RedirectStandardInput=true } };
                 string diagnostics="";
                 Encoder.ErrorDataReceived+=(s,e)=>{
@@ -279,14 +246,14 @@ namespace WdbScrcpy {
                     else if(!e.Data.Contains("=")) lock(WriteLock) { diagnostics=e.Data.Length>2048 ? e.Data.Substring(0,2048) : e.Data; }
                 };
                 Encoder.Start(); OwnEncoder(); Encoder.BeginErrorReadLine();
-                SendJson(1,new { version=1, codec="h264", container="nut", capture="desktop-duplication", scaling=scaler, encoder=backend, lowPower=prefix.Contains("-low_power 1"), width=width,height=height,fps=fps,monitor=monitor,
+                SendJson(1,new { version=1, codec="h264", container="nut", capture="windows-graphics-capture", scaling=scaler, encoder=backend, lowPower=Convert.ToBoolean(selected["lowPower"]), width=width,height=height,fps=fps,monitor=monitor,
                     bounds=new { x=Bounds.X,y=Bounds.Y,width=Bounds.Width,height=Bounds.Height },
                     capabilities=new { video=true, keyboard=!readOnly,mouse=!readOnly,text=!readOnly,cursor=!readOnly,audio=false,clipboard=false,touch=false,gamepad=false,virtualDisplay=false } });
                 Running=true; LastPing=Stopwatch.GetTimestamp(); long start=LastPing;
                 if(!readOnly)cursor=new CursorMonitor(payload=>Send(6,payload),error=>{if(Running)try{SendJson(4,new {message=error.Message});}catch{}Running=false;try{client.Close();}catch{}try{if(!Encoder.HasExited)Encoder.Kill();}catch{}});
                 timer=new Timer(s=>{
                     long now=Stopwatch.GetTimestamp();
-                    try { SendJson(5,new { encodedFrames=Interlocked.Read(ref EncodedFrames),elapsedMs=(long)((now-start)*1000.0/Stopwatch.Frequency) }); } catch { Running=false; try { client.Close(); } catch {} try { if(!Encoder.HasExited) Encoder.Kill(); } catch {} }
+                    try { EnsureDesktop(); SendJson(5,new { encodedFrames=Interlocked.Read(ref EncodedFrames),elapsedMs=(long)((now-start)*1000.0/Stopwatch.Frequency) }); } catch { Running=false; try { client.Close(); } catch {} try { if(!Encoder.HasExited) Encoder.Kill(); } catch {} }
                     if ((now-Interlocked.Read(ref LastPing))/(double)Stopwatch.Frequency>15 || (now-start)/(double)Stopwatch.Frequency>3600) {
                         Running=false; try { client.Close(); } catch {} try { if(!Encoder.HasExited) Encoder.Kill(); } catch {}
                     }

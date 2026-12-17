@@ -16,7 +16,7 @@ namespace WdbScrcpy {
             try {
                 if (!Environment.UserInteractive) throw new InvalidOperationException("DESKTOP_UNAVAILABLE: interactive logged-in user required");
                 var config = new JavaScriptSerializer().Deserialize<AgentConfig>(File.ReadAllText(configPath));
-                string encoder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ffmpeg.exe");
+                string encoder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wdb-scrcpy-encoder.exe");
                 DesktopAgent.Run(config.port, config.token, encoder, config.monitor, config.fps, config.bitrate, config.maxSize, config.noControl, configPath + ".ready");
                 return 0;
             } catch (Exception error) {

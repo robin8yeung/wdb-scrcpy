@@ -8,13 +8,13 @@ async function loadServerBundle() {
   let manifest;
   try { manifest = JSON.parse(await fs.readFile(path.join(root, 'server.json'), 'utf8')); }
   catch { throw new Error('Bundled Windows server is missing. Install a complete release, or build the server package as described in docs/DEVELOPMENT.md.'); }
-  if (manifest.schema !== 1 || manifest.version !== require('../package.json').version || !/^wdb-scrcpy-server-[\w.-]+-win32-x64\.zip$/.test(manifest.archive) || !/^[a-f0-9]{64}$/.test(manifest.sha256) || manifest.id !== manifest.version + '-' + manifest.sha256.slice(0, 16) || !Array.isArray(manifest.files) || manifest.files.length < 2 || manifest.files.length > 64) throw new Error('Invalid bundled server manifest');
+  if (manifest.schema !== 1 || manifest.version !== require('../package.json').version || !/^wdb-scrcpy-server-[\w.-]+-win32-x64\.zip$/.test(manifest.archive) || !/^[a-f0-9]{64}$/.test(manifest.sha256) || manifest.id !== manifest.version + '-' + manifest.sha256.slice(0, 16) || !Array.isArray(manifest.files) || manifest.files.length < 3 || manifest.files.length > 64) throw new Error('Invalid bundled server manifest');
   const names = new Set();
   for (const entry of manifest.files) {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(entry.path) || !/^[a-f0-9]{64}$/.test(entry.sha256) || names.has(entry.path.toLowerCase())) throw new Error('Invalid bundled server file');
     names.add(entry.path.toLowerCase());
   }
-  if (!names.has('wdbscrcpyagent.exe') || !names.has('ffmpeg.exe')) throw new Error('Incomplete bundled server');
+  if (!names.has('wdbscrcpyagent.exe') || !names.has('ffmpeg.exe') || !names.has('wdb-scrcpy-encoder.exe')) throw new Error('Incomplete bundled server');
   const archive = path.join(root, manifest.archive), stat = await fs.stat(archive);
   if (stat.size < 1024 || stat.size > 128 * 1024 * 1024 || crypto.createHash('sha256').update(await fs.readFile(archive)).digest('hex') !== manifest.sha256) throw new Error('Bundled server archive checksum mismatch');
   return { manifest, archive, bytes: stat.size };
