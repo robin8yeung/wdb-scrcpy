@@ -181,7 +181,7 @@ namespace WdbScrcpy {
             string original=prefix; diagnostics="";
             foreach(int mode in new int[] {1,0}) {
                 string candidate=original+" -low_power "+mode;
-                if(ProbeEncoder(ffmpeg,candidate.Replace(":dup_frames=0",":dup_frames=1")+" -frames:v 4 -f null -",out diagnostics)) { prefix=candidate; return true; }
+                if(ProbeEncoder(ffmpeg,candidate+" -frames:v 4 -f null -",out diagnostics)) { prefix=candidate; return true; }
             }
             return false;
         }
@@ -234,8 +234,11 @@ namespace WdbScrcpy {
                 double scale=maxSize == 0 ? 1.0 : Math.Min(1.0,(double)maxSize/Math.Max(Bounds.Width,Bounds.Height));
                 int width=Math.Max(2,((int)(Bounds.Width*scale)/2)*2), height=Math.Max(2,((int)(Bounds.Height*scale)/2)*2);
                 if(width>8192 || height>8192) throw new InvalidOperationException("Unsupported capture dimensions; use --max-size");
+                // Keep the capture cadence even on an unchanged desktop. With
+                // event-only frames, encoder/filter stages may hold the latest
+                // interaction until a later desktop update (hundreds of ms).
                 string source=String.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "-hide_banner -loglevel warning -f lavfi -i \"ddagrab=output_idx={0}:framerate={1}:draw_mouse={2}:dup_frames=0",monitor,fps,readOnly?1:0);
+                    "-hide_banner -loglevel warning -f lavfi -i \"ddagrab=output_idx={0}:framerate={1}:draw_mouse={2}:dup_frames=1",monitor,fps,readOnly?1:0);
                 string capture=source+String.Format(System.Globalization.CultureInfo.InvariantCulture,
                     ",scale_d3d11=width={0}:height={1}:format=nv12",width,height);
                 string rate=String.Format(System.Globalization.CultureInfo.InvariantCulture," -b:v {0} -g {1} -bf 0",bitrate,Math.Max(1,(int)Math.Ceiling(fps)));
@@ -258,11 +261,11 @@ namespace WdbScrcpy {
                 if(!found) {
                     string mf=capture+",hwdownload,format=nv12\" -an -c:v h264_mf -flags +low_delay -rate_control cbr -scenario display_remoting"+rate;
                     prefix=mf+" -hw_encoding 1"; backend="media-foundation-hardware";
-                    found=ProbeEncoder(ffmpeg,prefix.Replace(":dup_frames=0",":dup_frames=1")+" -frames:v 4 -f null -",out probeError);
+                    found=ProbeEncoder(ffmpeg,prefix+" -frames:v 4 -f null -",out probeError);
                     if(!found) {
                         Console.Error.WriteLine("Hardware encoder unavailable: "+probeError+"; checking system software encoder");
                         prefix=mf+" -hw_encoding 0"; backend="media-foundation-software";
-                        found=ProbeEncoder(ffmpeg,prefix.Replace(":dup_frames=0",":dup_frames=1")+" -frames:v 4 -f null -",out probeError);
+                        found=ProbeEncoder(ffmpeg,prefix+" -frames:v 4 -f null -",out probeError);
                     }
                 }
                 if(!found) throw new InvalidOperationException("ENCODER_UNAVAILABLE: " + probeError);

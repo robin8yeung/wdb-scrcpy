@@ -21,7 +21,7 @@
 
 ### 1. 一行安装客户端
 
-> **开发预览**：当前公开包为 v0.1.0；本地 0.1.1-dev.1 增加本地 Windows 光标渲染并切换至 wdb fork 客户端，尚未发布。当前 4K → 1080p 基线约 22fps，≥25fps 为后续目标。完整边界见[验证范围](docs/ACCEPTANCE.md)。
+> **开发预览**：当前公开包为 v0.1.0；本地 0.1.1-dev.2 增加本地 Windows 光标渲染并切换至 wdb fork 客户端，尚未发布；正在处理拖拽双指针与反馈延迟。当前 4K → 1080p 基线约 22fps，≥25fps 为后续目标。完整边界见[验证范围](docs/ACCEPTANCE.md)。
 
 发行包自带 **Node、原生窗口和动态库**，无需 npm、Homebrew、Visual Studio 或本地编译。安装到当前用户目录；开发版内置固定版本的 wdb fork 客户端，不依赖相邻源码目录；已有 `wdb` 命令保留，缺失时提供随包入口。普通用户无需单独安装 Node/npm。
 
@@ -41,21 +41,21 @@ irm https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.ps1 | 
 
 ### 2. 准备 WDB 连接
 
-被控电脑安装 [wdb fork 的 Windows 服务端](https://github.com/robin8yeung/wdb/tree/main/release/0.1.2)，保持桌面已登录且解锁。无需预装 wdb-scrcpy 或 FFmpeg。连接与设备管理使用 `wdb`。
+被控电脑安装 [wdb fork 的 Windows 服务端](https://github.com/robin8yeung/wdb/releases/tag/v0.1.2-network.1)，保持桌面已登录且解锁。无需预装 wdb-scrcpy 或 FFmpeg。连接与设备管理使用 `wdb`。
 
-本项目以 `robin8yeung/wdb` fork 为安装和验证基准。开发版内置客户端固定到该 fork 的 `8deb755` 快照，保留其 MIT 许可和来源记录。服务端自动允许私有网段跨子网访问的改进已完成升级/全新安装实测，但目前仍是本地开发包，尚未发布到 fork；现有公开 0.1.2 包不包含这项新修复。
+本项目以 `robin8yeung/wdb` fork 为安装和验证基准。开发版内置客户端固定到该 fork 的 `5689e10` 快照，保留其 MIT 许可和来源记录。服务端网络修复已发布为 **v0.1.2-network.1 开发预览**：安装时自动配置私有网段跨子网规则，无需手动修改 Windows 防火墙；保留 TLS、配对与 Windows 端同意。已完成同设备升级、全新安装和 Mac 跨子网直连实测。
 
 **独立安装 wdb 客户端（macOS / Windows，可选）**
 
-仅在本地客户端环境缺失，或需要独立管理连接时使用；需 Node.js ≥22、npm 和 Git：
+仅在本地客户端环境缺失，或需要独立管理连接时使用；需 Node.js ≥22、npm：
 
 ```sh
-npm install --global "git+https://github.com/robin8yeung/wdb.git#8deb7557006f567d7387847c6c332d20cfbf08a8"
+npm install --global https://github.com/robin8yeung/wdb/releases/download/v0.1.2-network.1/windows-debug-bridge-0.1.2.tgz
 ```
 
 **Windows 被控端安装**
 
-从上述 fork 的版本目录取得 `with-node-no-ffmpeg` 安装器和 `SHA256SUMS.txt`，正常确认 UAC。可执行的 PowerShell 下载、校验与启动命令见[安装说明](docs/INSTALL.md#wdb-fork)。版本发布状态以仓库实际产物为准。
+从上述 fork Release 取得 `with-node-no-ffmpeg-Development` 安装器和 `SHA256SUMS.txt`，正常确认 UAC。可执行的 PowerShell 下载、校验与启动命令见[安装说明](docs/INSTALL.md#wdb-fork)。版本发布状态以仓库实际产物为准。
 
 ### 3. 连接并打开窗口
 

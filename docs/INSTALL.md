@@ -51,22 +51,22 @@ Get-Content .\install.ps1 -Raw | Invoke-Expression
 <a id="wdb-fork"></a>
 ## wdb fork 环境
 
-本地发行包的开发版自带 `robin8yeung/wdb` 客户端。公开 v0.1.0 仍为此前客户端；本地 0.1.1-dev.1 尚未发布。环境缺失时的独立客户端安装（macOS Terminal / Windows PowerShell，需 Node.js ≥22、npm 和 Git）：
+本地发行包的开发版自带 `robin8yeung/wdb` 客户端。公开 v0.1.0 仍为此前客户端；本地 0.1.1-dev.2 尚未发布。环境缺失时的独立客户端安装（macOS Terminal / Windows PowerShell，需 Node.js ≥22、npm）：
 
 ```sh
-npm install --global "git+https://github.com/robin8yeung/wdb.git#8deb7557006f567d7387847c6c332d20cfbf08a8"
+npm install --global https://github.com/robin8yeung/wdb/releases/download/v0.1.2-network.1/windows-debug-bridge-0.1.2.tgz
 ```
 
-Windows 被控端当前公开安装器可用下列 PowerShell 命令下载、校验并正常启动 UAC；这是 fork 已公开的 0.1.2 包，尚不包含本地验证中的新私有网段默认策略：
+Windows 被控端当前公开安装器可用下列 PowerShell 命令下载、校验并正常启动 UAC；这是 fork 已公开的 v0.1.2-network.1 开发预览，包含已实测的私有网段跨子网默认策略：
 
 ```powershell
 $wdbSetup = Join-Path $env:TEMP ('wdb-' + [guid]::NewGuid().ToString('N') + '.exe')
-Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/robin8yeung/wdb/8deb7557006f567d7387847c6c332d20cfbf08a8/release/0.1.2/wdb-server-0.1.2-windows-x64-with-node-no-ffmpeg-setup.exe' -OutFile $wdbSetup
-if ((Get-FileHash -LiteralPath $wdbSetup -Algorithm SHA256).Hash -ine 'e857545a260cc09d605c3c77cf2ac3fc0f5a15bbf67741b76f7af684b154481d') { throw 'wdb installer checksum mismatch' }
+Invoke-WebRequest -UseBasicParsing 'https://github.com/robin8yeung/wdb/releases/download/v0.1.2-network.1/wdb-server-0.1.2-windows-x64-with-node-no-ffmpeg-Development-setup.exe' -OutFile $wdbSetup
+if ((Get-FileHash -LiteralPath $wdbSetup -Algorithm SHA256).Hash -ine 'b5945a72933f734b145f6a6ab0f17a4f70aebfc49e0dce77b22975103b1ada7d') { throw 'wdb installer checksum mismatch' }
 Start-Process -FilePath $wdbSetup -Wait
 ```
 
-新私有网段策略开发包的源码/安装器已在同一设备完成升级、空数据全新安装和 Mac 跨子网直连验证；公开发布需以 fork 新产物及校验值为准，不用旧包冒充新修复。
+该网络修复包已公开发布；安装器内部版本仍为 0.1.2，以 Release 名称 `v0.1.2-network.1` 和 SHA-256 区分旧安装包。默认允许 LocalSubnet 与 RFC1918 IPv4 私有网段，规则限定实际 Node 程序和服务端口，保留管理员显式来源策略。
 
 ## 首次连接
 

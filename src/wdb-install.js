@@ -1,12 +1,12 @@
 'use strict';
 const repository = 'https://github.com/robin8yeung/wdb';
-const commit = '8deb7557006f567d7387847c6c332d20cfbf08a8';
+const commit = '5689e105c403e71cb0bcb86c162f0dd7bc9268f7';
 function clientInstall(platform = process.platform) {
   const label = platform === 'win32' ? 'Windows PowerShell' : platform === 'darwin' ? 'macOS Terminal' : 'Terminal';
-  return `${label} — install the wdb fork client (Node.js >=22, npm and Git required):\nnpm install --global "git+${repository}.git#${commit}"`;
+  return `${label} — install the wdb fork client (Node.js >=22 and npm required):\nnpm install --global ${repository}/releases/download/v0.1.2-network.1/windows-debug-bridge-0.1.2.tgz`;
 }
-const serverUrl = `https://raw.githubusercontent.com/robin8yeung/wdb/${commit}/release/0.1.2/wdb-server-0.1.2-windows-x64-with-node-no-ffmpeg-setup.exe`;
-const serverSha256 = 'e857545a260cc09d605c3c77cf2ac3fc0f5a15bbf67741b76f7af684b154481d';
+const serverUrl = `${repository}/releases/download/v0.1.2-network.1/wdb-server-0.1.2-windows-x64-with-node-no-ffmpeg-Development-setup.exe`;
+const serverSha256 = 'b5945a72933f734b145f6a6ab0f17a4f70aebfc49e0dce77b22975103b1ada7d';
 function serverInstall() {
   return `Windows PowerShell — install the wdb fork server:
 & { $wdbSetup=Join-Path $env:TEMP ('wdb-'+[guid]::NewGuid().ToString('N')+'.exe'); try { Invoke-WebRequest -UseBasicParsing '${serverUrl}' -OutFile $wdbSetup; if((Get-FileHash -LiteralPath $wdbSetup -Algorithm SHA256).Hash -ine '${serverSha256}') { throw 'wdb installer checksum mismatch' }; Start-Process -FilePath $wdbSetup -Wait } finally { Remove-Item -LiteralPath $wdbSetup -Force -ErrorAction SilentlyContinue } }`;

@@ -1,6 +1,6 @@
 {
   "name": "wdb-scrcpy",
-  "version": "0.1.1-dev.1",
+  "version": "0.1.1-dev.2",
   "private": true,
   "license": "MIT",
   "repository": {
@@ -24,6 +24,6 @@
     "check": "node scripts/check.js"
   },
   "dependencies": {
-    "windows-debug-bridge": "file:resources/wdb/windows-debug-bridge-0.1.2.tgz"
+    "windows-debug-bridge": "file:resources/wdb/windows-debug-bridge-0.1.2-network.1.tgz"
   }
 }

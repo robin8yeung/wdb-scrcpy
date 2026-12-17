@@ -1,12 +1,14 @@
 {
   "repository": "https://github.com/robin8yeung/wdb",
-  "commit": "8deb7557006f567d7387847c6c332d20cfbf08a8",
+  "commit": "5689e105c403e71cb0bcb86c162f0dd7bc9268f7",
   "license": "MIT",
-  "archive": "windows-debug-bridge-0.1.2.tgz",
-  "sha256": "b6bc7a6262e7319bcd7f75546727ac4896ff46d0e480ecd271ec563400db34fb",
+  "archive": "windows-debug-bridge-0.1.2-network.1.tgz",
+  "sha256": "f47e291c84f3223a47d17da6b484a59f92c8ede07a8554cd2eac63129b6b9db5",
   "packager": "scripts/build-cli-npm.js from the source commit",
   "overrides": [
     "package repository/homepage/bugs metadata",
     "package README fork installation links"
-  ]
+  ],
+  "release": "v0.1.2-network.1",
+  "url": "https://github.com/robin8yeung/wdb/releases/download/v0.1.2-network.1/windows-debug-bridge-0.1.2.tgz"
 }
