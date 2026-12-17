@@ -129,16 +129,44 @@ class Session extends EventEmitter {
     socket.write(frame(TYPES.CONTROL, { type: 'auth', version: 1, token: this.token }));
     this.heartbeat = setInterval(() => { try { this.control({ type: 'ping' }); } catch (e) { this.fail(e); } }, 3000);
   }
-  control(value) {
-    validateControl(value);
-    if (this.options.noControl && !['ping', 'release', 'stop'].includes(value.type)) throw new Error('Control disabled');
+  pauseMedia() { if (!this.closing) { this.mediaPaused = true; this.socket?.pause(); } }
+  resumeMedia() { if (!this.closing && this.mediaPaused) { this.mediaPaused = false; this.socket?.resume(); } }
+  writeControl(value) {
     if (!this.socket || this.socket.destroyed || this.closing) return;
     if (this.socket.writableLength > 65536) throw new Error('Control queue exceeded');
     this.socket.write(frame(TYPES.CONTROL, value));
   }
+  discardPointer() {
+    clearTimeout(this.pointerTimer); this.pointerTimer = undefined; this.pendingPointer = null;
+  }
+  flushPointer() {
+    const value = this.pendingPointer; this.discardPointer();
+    if (value) this.writeControl(value);
+  }
+  control(value) {
+    validateControl(value);
+    if (this.options.noControl && !['ping', 'release', 'stop'].includes(value.type)) throw new Error('Control disabled');
+    if (!this.socket || this.socket.destroyed || this.closing) return;
+    if (value.type === 'pointer') {
+      // SendInput acknowledges insertion, not completion by Windows. Keep the
+      // newest position rather than building a queue of obsolete drag samples.
+      this.pendingPointer = { ...value };
+      if (!this.pointerTimer) {
+        this.pointerTimer = setTimeout(() => {
+          try { this.flushPointer(); } catch (error) { this.fail(error); }
+        }, 16);
+        this.pointerTimer.unref?.();
+      }
+      return;
+    }
+    if (['release', 'stop'].includes(value.type)) this.discardPointer();
+    else if (value.type !== 'ping') this.flushPointer(); // Button/key/wheel ordering is a barrier.
+    this.writeControl(value);
+  }
   close() {
     if (this.closePromise) return this.closePromise;
-    this.closing = true; this.abort.abort(); clearInterval(this.heartbeat);
+    this.closing = true; this.abort.abort(); clearInterval(this.heartbeat); this.discardPointer();
+    if (this.mediaPaused) { this.mediaPaused = false; this.socket?.resume(); }
     this.closePromise = (async () => {
       await this.preparing?.catch(() => {});
       if (this.socket && !this.socket.destroyed) {

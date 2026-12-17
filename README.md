@@ -10,7 +10,7 @@
 
 ## 一、项目介绍
 
-参考 scrcpy 的操作方式：**运行 CLI，打开 SDL/FFmpeg 原生窗口**。客户端面向 macOS 和 Windows，被控端是 Windows；使用 [robin8yeung/wdb fork](https://github.com/robin8yeung/wdb) 的配对、TLS 和转发能力。
+参考 scrcpy 的操作方式：**运行 CLI，打开 SDL/FFmpeg 原生窗口**。客户端面向 macOS 和 Windows，被控端是 Windows 10 2004+ / Windows 11；使用 [robin8yeung/wdb fork](https://github.com/robin8yeung/wdb) 的配对、TLS 和转发能力。
 
 ![CLI 启动独立原生窗口的流程示意](docs/assets/overview.svg)
 
@@ -21,7 +21,7 @@
 
 ### 1. 一行安装客户端
 
-> **开发预览**：当前公开包为 v0.1.0；本地 0.1.1-dev.2 增加本地 Windows 光标渲染并切换至 wdb fork 客户端，尚未发布；正在处理拖拽双指针与反馈延迟。当前 4K → 1080p 基线约 22fps，≥25fps 为后续目标。完整边界见[验证范围](docs/ACCEPTANCE.md)。
+> **开发预览**：当前公开包为 v0.1.0；本地开发中的 0.1.1-dev.3 增加本地 Windows 光标渲染并切换至 wdb fork 客户端，尚未发布；新增会话级光标排除、最新帧编码和鼠标位置合并，正在做拖拽验收。当前 4K → 1080p 基线约 22fps，≥25fps 为后续目标。完整边界见[验证范围](docs/ACCEPTANCE.md)。
 
 发行包自带 **Node、原生窗口和动态库**，无需 npm、Homebrew、Visual Studio 或本地编译。安装到当前用户目录；开发版内置固定版本的 wdb fork 客户端，不依赖相邻源码目录；已有 `wdb` 命令保留，缺失时提供随包入口。普通用户无需单独安装 Node/npm。
 

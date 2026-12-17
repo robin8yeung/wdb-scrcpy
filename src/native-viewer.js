@@ -42,6 +42,7 @@ class NativeViewer extends EventEmitter {
     const child = this.child = this.spawn(this.executable, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     this.exited = new Promise(resolve => child.once('close', code => {
       this.exitCode = code; resolve(); this.lines?.close();
+      child.stdin.removeListener('drain', this.onDrain);
       if (!this.ownerStopped && code !== 0) { const error = new Error('Native viewer exited: ' + this.diagnostics); this.emit('failure', error); this.session.fail(error); }
       else if (!this.session.closing) void this.session.close();
     }));
@@ -49,6 +50,10 @@ class NativeViewer extends EventEmitter {
     child.stderr.on('data', bytes => { this.diagnostics = (this.diagnostics + bytes.toString()).slice(-8192); });
     child.once('error', error => this.session.fail(error));
     child.stdin.on('error', error => { if (!this.closing) this.session.fail(error); });
+    this.onDrain = () => {
+      if (!this.closing && this.backpressured) { this.backpressured = false; this.session.resumeMedia?.(); }
+    };
+    child.stdin.on('drain', this.onDrain);
     this.lines = readline.createInterface({ input: child.stdout });
     this.lines.on('line', line => {
       try {
@@ -64,7 +69,10 @@ class NativeViewer extends EventEmitter {
   write(bytes) {
     if (this.closing || !this.child || this.child.stdin.destroyed || this.child.stdin.writableEnded) return;
     if (this.child.stdin.writableLength + bytes.length > 4 * 1024 * 1024) { this.session.fail(new Error('Native decoder fell behind; session stopped to bound video queue')); return; }
-    this.child.stdin.write(bytes);
+    if (!this.child.stdin.write(bytes)) {
+      this.backpressured = true;
+      this.session.pauseMedia?.();
+    }
   }
   endInput(reason = 'owner') { if (!this.closing) { this.ownerStopped = reason === 'owner'; this.closing = true; this.child?.stdin.end(); } }
   close() {

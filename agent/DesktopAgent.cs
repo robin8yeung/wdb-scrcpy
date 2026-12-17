@@ -85,8 +85,10 @@ namespace WdbScrcpy {
         static void Send(int type, byte[] payload) {
             if (payload.Length > MaxFrame) throw new InvalidDataException("Frame too large");
             int length = payload.Length + 1;
-            byte[] header = { (byte)(length >> 24), (byte)(length >> 16), (byte)(length >> 8), (byte)length, (byte)type };
-            lock (WriteLock) { Stream.Write(header, 0, 5); Stream.Write(payload, 0, payload.Length); }
+            byte[] packet = new byte[payload.Length+5];
+            packet[0]=(byte)(length>>24); packet[1]=(byte)(length>>16); packet[2]=(byte)(length>>8); packet[3]=(byte)length; packet[4]=(byte)type;
+            Buffer.BlockCopy(payload,0,packet,5,payload.Length);
+            lock (WriteLock) { Stream.Write(packet,0,packet.Length); }
         }
         static void SendJson(int type, object value) { Send(type, Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(value))); }
         static byte[] ReadExact(int count) {
@@ -235,7 +237,9 @@ namespace WdbScrcpy {
                 if(!new HashSet<string> {"qsv-gpu-low-power","qsv-gpu","qsv-download-low-power","qsv-download","mf-hardware","mf-software"}.Contains(mode) ||
                     Convert.ToString(selected["capture"])!="windows-graphics-capture" || Convert.ToInt32(selected["width"])!=width || Convert.ToInt32(selected["height"])!=height)
                     throw new InvalidDataException("Invalid native capture metadata");
-                string backend=Convert.ToString(selected["encoder"]),scaler=Convert.ToString(selected["scaling"]);
+                string backend=mode.StartsWith("qsv") ? (mode.Contains("download") ? "quick-sync" : "quick-sync-gpu") :
+                    (mode=="mf-software" ? "media-foundation-software" : "media-foundation-hardware");
+                string scaler=Convert.ToString(selected["scaling"]);
                 string args=captureArgs+" --mode "+mode;
                 Encoder=new Process { StartInfo=new ProcessStartInfo(ffmpeg,args) { UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,RedirectStandardInput=true } };
                 string diagnostics="";

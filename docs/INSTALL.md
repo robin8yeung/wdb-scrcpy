@@ -3,7 +3,7 @@
 ## 支持范围
 
 - 客户端：macOS 14+（arm64/x64）、Windows 10/11 x64（PowerShell 5.1、系统 .NET Framework 4.8）。
-- 被控端：wdb fork Windows 服务端、解锁的普通用户桌面及系统 .NET Framework 4.8。无需另外安装桌面端或 FFmpeg。
+- 被控端：Windows 10 2004+ / Windows 11、wdb fork Windows 服务端、解锁的普通用户桌面及系统 .NET Framework 4.8。无需另外安装桌面端或 FFmpeg。
 - 客户端运行时与原生动态库包含在发行包内。Windows ARM64、Linux 暂未打包。
 
 ## 一行安装
@@ -51,7 +51,7 @@ Get-Content .\install.ps1 -Raw | Invoke-Expression
 <a id="wdb-fork"></a>
 ## wdb fork 环境
 
-本地发行包的开发版自带 `robin8yeung/wdb` 客户端。公开 v0.1.0 仍为此前客户端；本地 0.1.1-dev.2 尚未发布。环境缺失时的独立客户端安装（macOS Terminal / Windows PowerShell，需 Node.js ≥22、npm）：
+本地发行包的开发版自带 `robin8yeung/wdb` 客户端。公开 v0.1.0 仍为此前客户端；本地开发中的 0.1.1-dev.3 尚未发布。环境缺失时的独立客户端安装（macOS Terminal / Windows PowerShell，需 Node.js ≥22、npm）：
 
 ```sh
 npm install --global https://github.com/robin8yeung/wdb/releases/download/v0.1.2-network.1/windows-debug-bridge-0.1.2.tgz

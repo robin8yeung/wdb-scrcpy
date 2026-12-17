@@ -50,3 +50,15 @@ test('missing native executable fails explicitly, without browser fallback', () 
   try { process.env.WDB_SCRCPY_NATIVE_BINARY = '/does-not-exist/wdb-scrcpy-viewer'; assert.throws(() => resolveNative(), /Native SDL\/FFmpeg client is not built/); }
   finally { if (previous === undefined) delete process.env.WDB_SCRCPY_NATIVE_BINARY; else process.env.WDB_SCRCPY_NATIVE_BINARY = previous; }
 });
+test('a stalled native media pipe pauses upstream reception until it drains', async () => {
+  const { session, child, viewer } = fixture();
+  let pauses = 0, resumes = 0;
+  session.pauseMedia = () => pauses++;
+  session.resumeMedia = () => resumes++;
+  session.emit('video', Buffer.alloc(100000));
+  assert.equal(pauses, 1); assert.equal(resumes, 0);
+  const drained = once(child.stdin, 'drain'); child.stdin.resume(); await drained;
+  assert.equal(resumes, 1);
+  child.emit('close', 0); await viewer.close();
+  assert.equal(child.stdin.listenerCount('drain'), 0);
+});
