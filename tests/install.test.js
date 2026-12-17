@@ -110,3 +110,10 @@ unixTest('an existing official WDB command is preserved', t => {
   const installed = f.run(); assert.equal(installed.status, 0, installed.stderr);
   assert.equal(fs.readFileSync(official, 'utf8'), original); assert.equal(fs.existsSync(path.join(f.env.WDB_SCRCPY_BIN_DIR, 'wdb')), false);
 });
+
+unixTest('the immutable 0.1.0 payload retains its legacy wdb launcher when installed by the newer script', t=>{
+ const f=fixture(t);f.env.PATH=path.join(f.root,'mock-bin')+':/usr/bin:/bin:/usr/sbin:/sbin';
+ const legacy=path.join(f.payload,'node_modules/@tsingwill/wdb/bin');fs.mkdirSync(legacy,{recursive:true});fs.writeFileSync(path.join(legacy,'wdb.js'),'console.log(JSON.stringify(process.argv.slice(2)));');f.packageArchive();
+ const installed=f.run();assert.equal(installed.status,0,installed.stderr);
+ const output=spawnSync(path.join(f.env.WDB_SCRCPY_BIN_DIR,'wdb'),['devices'],{encoding:'utf8',env:f.env});assert.equal(output.status,0,output.stderr);assert.deepEqual(JSON.parse(output.stdout),['devices']);
+});
