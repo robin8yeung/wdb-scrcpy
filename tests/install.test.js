@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 // These fixtures exercise the POSIX installer; PowerShell is verified by smoke-install.js on Windows.
 const unixTest = process.platform === 'win32' ? test.skip : test;
+const windowsTest = process.platform === 'win32' ? test : test.skip;
 const installer = path.resolve(__dirname, '../install.sh');
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wdb-install-test-'));
@@ -42,6 +43,46 @@ unixTest('checksum failure preserves the working installation', t => {
   const current = path.join(f.env.WDB_SCRCPY_HOME, 'current'), before = fs.readFileSync(current, 'utf8');
   fs.appendFileSync(f.archive, 'tampered'); const failed = f.run();
   assert.notEqual(failed.status, 0); assert.match(failed.stderr, /checksum mismatch/); assert.equal(fs.readFileSync(current, 'utf8'), before);
+});
+unixTest('an unpublished release reports the missing asset and preserves the working installation', t => {
+  const f = fixture(t); assert.equal(f.run().status, 0);
+  const current = path.join(f.env.WDB_SCRCPY_HOME, 'current'), before = fs.readFileSync(current, 'utf8');
+  delete f.env.WDB_SCRCPY_ASSET_DIR;
+  fs.writeFileSync(path.join(f.root, 'mock-bin/curl'), '#!/bin/sh\nprintf 404\n', { mode: 0o755 });
+  const failed = f.run();
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /Cannot install v0\.1\.0: release asset SHA256SUMS\.txt was not found \(HTTP 404\)/);
+  assert.match(failed.stderr, /release may not be published yet/);
+  assert.match(failed.stderr, /Existing installation was preserved/);
+  assert.equal(fs.readFileSync(current, 'utf8'), before);
+  assert.deepEqual(fs.readdirSync(path.join(f.root, 'tmp')), []);
+});
+windowsTest('PowerShell reports a missing release without retrying or changing the installed version', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wdb-install-missing-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const home = path.join(root, 'install'), temporary = path.join(root, 'temporary'), attempts = path.join(root, 'attempts');
+  fs.mkdirSync(home); fs.mkdirSync(temporary);
+  const current = path.join(home, 'current'); fs.writeFileSync(current, 'previous-version');
+  const env = { ...process.env, TEMP: temporary, TMP: temporary, WDB_SCRCPY_VERSION: '0.1.0', WDB_SCRCPY_HOME: home, WDB_SCRCPY_BIN_DIR: path.join(home, 'bin'), WDB_SCRCPY_MODIFY_PATH: '0' };
+  delete env.WDB_SCRCPY_ASSET_DIR;
+  const quote = value => "'" + value.replaceAll("'", "''") + "'";
+  const script = `class MissingReleaseException : System.Exception {
+    [object]$Response
+    MissingReleaseException() : base('Not Found') { $this.Response = [pscustomobject]@{StatusCode=404} }
+  }
+  function Invoke-WebRequest {
+    param([switch]$UseBasicParsing,[string]$Uri,[string]$OutFile,[int]$TimeoutSec)
+    Add-Content -LiteralPath ${quote(attempts)} -Value $Uri
+    throw [MissingReleaseException]::new()
+  }
+  try { & ([scriptblock]::Create([IO.File]::ReadAllText(${quote(path.resolve(__dirname, '../install.ps1'))}))) }
+  catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }`;
+  const result = spawnSync(path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe'), ['-NoProfile', '-Command', script], { env, encoding: 'utf8' });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /release asset SHA256SUMS\.txt was not found \(HTTP 404\)/);
+  assert.equal(fs.readFileSync(attempts, 'utf8').trim().split(/\r?\n/).length, 1);
+  assert.equal(fs.readFileSync(current, 'utf8'), 'previous-version');
+  assert.deepEqual(fs.readdirSync(temporary), []);
 });
 unixTest('archive symlinks and an unrelated existing command are refused', t => {
   const f = fixture(t); fs.symlinkSync('/tmp', path.join(f.payload, 'escape')); f.packageArchive();

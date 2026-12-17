@@ -23,7 +23,18 @@ get_asset() {
     cp -- "$WDB_SCRCPY_ASSET_DIR/$1" "$2"
   else
     [[ "$BASE" = https://* ]] || { echo 'Release downloads require HTTPS' >&2; exit 1; }
-    curl --fail --location --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 15 --max-time 300 --retry 2 --output "$2" "$BASE/$1"
+    local status curl_status=0
+    status=$(curl --silent --show-error --location --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 15 --max-time 300 --retry 2 --output "$2" --write-out '%{http_code}' "$BASE/$1") || curl_status=$?
+    if [[ "$status" = 404 ]]; then
+      echo "Cannot install v$VERSION: release asset $1 was not found (HTTP 404)." >&2
+      echo 'The release may not be published yet, or its assets are incomplete. Check https://github.com/robin8yeung/wdb-scrcpy/releases' >&2
+      echo 'Existing installation was preserved.' >&2
+      return 1
+    fi
+    if [[ "$curl_status" != 0 || "$status" != 2[0-9][0-9] ]]; then
+      echo "Could not download $1 (curl $curl_status, HTTP $status). Existing installation was preserved." >&2
+      return 1
+    fi
   fi
 }
 get_asset SHA256SUMS.txt "$WORK/SHA256SUMS.txt"

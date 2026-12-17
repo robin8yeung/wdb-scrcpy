@@ -8,6 +8,8 @@
 
 ## 一行安装
 
+> **v0.1.0 开发预览**：4K 源 → 1080p 持续约 22fps，25fps 为后续优化目标。客户端支持范围与当前功能边界见 [README](../README.md) 和[验收记录](ACCEPTANCE.md)。
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.sh | bash
 ```
@@ -17,6 +19,8 @@ irm https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.ps1 | 
 ```
 
 默认安装当前脚本对应的固定版本，不追随不明确的 nightly。安装先校验 Release 的 SHA256SUMS，再解压到临时目录，运行自带 Node 和原生 H.264 解码器离线自检，成功后才切换命令入口。
+
+若提示 `release asset SHA256SUMS.txt was not found (HTTP 404)`，表示发行包尚未发布或附件不完整，已有安装会保留。这发生在脚本内部的发行包下载阶段，不是 `install.sh` 地址错误。
 
 | 平台 | 默认位置 |
 | --- | --- |

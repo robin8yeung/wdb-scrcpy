@@ -22,7 +22,12 @@ function Get-ReleaseAsset([string]$Name,[string]$Destination) {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         for ($attempt=1; $attempt -le 3; $attempt++) {
             try { Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/' + $Name) -OutFile $Destination -TimeoutSec 300; return }
-            catch { if ($attempt -eq 3) { throw }; Start-Sleep -Seconds (2 * $attempt) }
+            catch {
+                if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) {
+                    throw ('Cannot install v' + $version + ': release asset ' + $Name + ' was not found (HTTP 404). The release may not be published yet, or its assets are incomplete. Check https://github.com/robin8yeung/wdb-scrcpy/releases . Existing installation was preserved.')
+                }
+                if ($attempt -eq 3) { throw }; Start-Sleep -Seconds (2 * $attempt)
+            }
         }
     }
 }
