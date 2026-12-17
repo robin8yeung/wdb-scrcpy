@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { resolveNative } = require('./native-viewer');
-const { cliPath } = require('./wdb');
+const { cliPath, Wdb } = require('./wdb');
 function decodeFixture(executable, fixture, container, expectedFrames) {
   const child = spawn(executable, ['--decode-only', '--format', container], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
   let stdout = '', stderr = '';
@@ -26,6 +26,7 @@ function decodeFixture(executable, fixture, container, expectedFrames) {
 }
 async function doctor() {
   cliPath();
+  const wdb = await new Wdb().run(['--version']);
   const server = await require('./server-package').loadServerBundle();
   const root = path.resolve(__dirname, '..');
   const fixture = name => {
@@ -36,6 +37,6 @@ async function doctor() {
   const executable = resolveNative();
   await decodeFixture(executable, fixture('h264-fragmented.mp4'), 'mov', 15);
   await decodeFixture(executable, fixture('h264-single-frame.nut'), 'nut', 1);
-  return { status: 'ok', version: require('../package.json').version, platform: process.platform, arch: process.arch, wdb: '0.1.2', nativeDecoder: 'h264', decodedFrames: 15, nutFrames: 1, server: server.manifest.id };
+  return { status: 'ok', version: require('../package.json').version, platform: process.platform, arch: process.arch, wdb: wdb.version, nativeDecoder: 'h264', decodedFrames: 15, nutFrames: 1, server: server.manifest.id };
 }
 module.exports = { doctor };

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(wdb_scrcpy_viewer VERSION 0.1.0 LANGUAGES C)
+project(wdb_scrcpy_viewer VERSION 0.1.1 LANGUAGES C)
 set(CMAKE_C_STANDARD 11)
 find_package(SDL2 CONFIG QUIET)
 if(NOT SDL2_FOUND)

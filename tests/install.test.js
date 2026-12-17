@@ -27,7 +27,7 @@ function fixture(t) {
     fs.writeFileSync(path.join(assets, 'SHA256SUMS.txt'), crypto.createHash('sha256').update(fs.readFileSync(archive)).digest('hex') + '  ' + path.basename(archive) + '\n');
   }
   packageArchive();
-  const env = { ...process.env, PATH: mock + path.delimiter + process.env.PATH, TMPDIR: path.join(root, 'tmp'), WDB_SCRCPY_ASSET_DIR: assets, WDB_SCRCPY_HOME: path.join(root, 'Install Root'), WDB_SCRCPY_BIN_DIR: path.join(root, 'Tool Bin'), WDB_SCRCPY_PROFILE: path.join(root, 'profile'), WDB_SCRCPY_MODIFY_PATH: '1' };
+  const env = { ...process.env, PATH: mock + path.delimiter + process.env.PATH, TMPDIR: path.join(root, 'tmp'), WDB_SCRCPY_VERSION: '0.1.0', WDB_SCRCPY_ASSET_DIR: assets, WDB_SCRCPY_HOME: path.join(root, 'Install Root'), WDB_SCRCPY_BIN_DIR: path.join(root, 'Tool Bin'), WDB_SCRCPY_PROFILE: path.join(root, 'profile'), WDB_SCRCPY_MODIFY_PATH: '1' };
   return { root, assets, payload, archive, env, packageArchive, run: () => spawnSync('bash', [installer], { env, encoding: 'utf8' }) };
 }
 unixTest('one-command installer handles spaces, forwards argv and repeats without duplicate PATH entries', t => {
@@ -97,7 +97,7 @@ unixTest('bad versions are rejected before any archive lookup', t => {
 });
 unixTest('a clean PATH gets an official WDB launcher with exact argument forwarding', t => {
   const f = fixture(t); f.env.PATH = path.join(f.root, 'mock-bin') + ':/usr/bin:/bin:/usr/sbin:/sbin';
-  const official = path.join(f.payload, 'node_modules/@tsingwill/wdb/bin'); fs.mkdirSync(official, { recursive: true });
+  const official = path.join(f.payload, 'node_modules/windows-debug-bridge/bin'); fs.mkdirSync(official, { recursive: true });
   fs.writeFileSync(path.join(official, 'wdb.js'), 'console.log(JSON.stringify(process.argv.slice(2)));'); f.packageArchive();
   const installed = f.run(); assert.equal(installed.status, 0, installed.stderr);
   const argv = ['connect', 'example.test:18766', '--name', 'a "quoted" 中文 name'];

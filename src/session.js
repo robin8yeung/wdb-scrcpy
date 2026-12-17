@@ -7,7 +7,8 @@ const { EventEmitter } = require('node:events');
 const net = require('node:net');
 const { Wdb, psQuote } = require('./wdb');
 const { loadServerBundle, deployServer } = require('./server-package');
-const { Decoder, TYPES, frame, validateControl } = require('./protocol');
+const { serverInstall } = require('./wdb-install');
+const { Decoder, TYPES, frame, validateControl, validateCursor } = require('./protocol');
 
 function taskResult(value) { const task = value?.task ?? value; return task?.data ?? task?.result ?? task; }
 function shellResult(value) {
@@ -19,7 +20,7 @@ class Session extends EventEmitter {
   constructor(options, wdb = new Wdb(options), bundle) {
     super(); this.options = options; this.wdb = wdb; this.bundle = bundle;
     this.token = crypto.randomBytes(32).toString('hex');
-    this.remotePort = crypto.randomInt(20000, 60000);
+    this.remotePort = 0; // Let Windows avoid reserved/excluded TCP port ranges.
     this.on('failure', () => {});
     this.abort = new AbortController();
   }
@@ -36,9 +37,12 @@ class Session extends EventEmitter {
       if (!this.options.device) {
         const devices = await this.wdb.run(['devices']);
         this.checkOpen();
-        if (!Array.isArray(devices)) throw new Error('Invalid official WDB device list');
+        if (!Array.isArray(devices)) throw new Error('Invalid wdb device list');
         const connected = devices.filter(device => device.connected === true && device.enabled !== false);
-        if (connected.length === 0) throw new Error('No connected WDB device. Connect with official wdb first.');
+        if (connected.length === 0) {
+          if(devices.some(device=>device.enabled!==false && device.connectionState==='approval_required')) throw new Error('wdb authorization needs renewal. Run: wdb connect <Windows-IP>:18766, then approve on Windows.');
+          throw new Error('No connected wdb device. Run: wdb connect <Windows-IP>:18766\nIf wdb is not installed on Windows:\n' + serverInstall());
+        }
         if (connected.length !== 1) throw new Error('More than one connected WDB device. Select one with -s/--serial.');
         const device = connected[0].deviceId;
         if (typeof device !== 'string' || !device) throw new Error('WDB did not identify the connected device');
@@ -48,7 +52,7 @@ class Session extends EventEmitter {
       this.emit('log', this.options.device ? 'Selecting WDB device ' + this.options.device : 'Selecting the connected WDB device…');
       const info = await this.wdb.run(['info']);
       this.checkOpen();
-      if (info.streaming?.version !== 1 || info.streaming.tcpForward !== true) throw new Error('Official WDB server does not advertise TCP forwarding v1');
+      if (info.streaming?.version !== 1 || info.streaming.tcpForward !== true) throw new Error('The wdb server needs TCP forwarding v1. Install or upgrade the Windows fork server:\n' + serverInstall());
       if (info.desktop?.available !== true) throw new Error('Windows desktop is unavailable; sign in and unlock the desktop');
       this.info = info;
       // Every call is a published CLI command. No custom WDB screen capability.
@@ -76,15 +80,17 @@ class Session extends EventEmitter {
       // Observe a per-session readiness file in one bounded remote task instead.
       const readyFile = psQuote(this.remoteDirectory + '\\session.json.ready');
       const errorFile = psQuote(this.remoteDirectory + '\\session.json.error');
-      const readyTask = await this.wdb.run(['shell', '--script', `$deadline=[DateTime]::UtcNow.AddSeconds(35); while(-not (Test-Path -LiteralPath ${readyFile})) { if([IO.File]::Exists(${errorFile})) { throw [IO.File]::ReadAllText(${errorFile}) }; if([DateTime]::UtcNow -gt $deadline) { throw 'Desktop agent startup timed out; inspect its task output' }; Start-Sleep -Milliseconds 200 }; Write-Output 'WDB_SCRCPY_READY'`, '--timeout', '40000', '--detach']);
+      const readyTask = await this.wdb.run(['shell', '--script', `$deadline=[DateTime]::UtcNow.AddSeconds(35); while(-not (Test-Path -LiteralPath ${readyFile})) { if([IO.File]::Exists(${errorFile})) { throw [IO.File]::ReadAllText(${errorFile}) }; if([DateTime]::UtcNow -gt $deadline) { throw 'Desktop agent startup timed out; inspect its task output' }; Start-Sleep -Milliseconds 200 }; Write-Output ([IO.File]::ReadAllText(${readyFile}))`, '--timeout', '40000', '--detach']);
       this.readyTaskId = readyTask.task?.id || readyTask.id || readyTask.taskId;
       if (!this.readyTaskId) throw new Error('wdb did not identify the startup watcher task');
       this.checkOpen();
       const waiting = await this.wdb.run(['task', 'wait', this.readyTaskId, '--wait-timeout', '40000'], { signal: this.abort.signal });
       this.readyTaskId = null;
-      if (!shellResult(waiting).includes('WDB_SCRCPY_READY')) throw new Error('Desktop agent did not become ready');
+      const readiness=JSON.parse(shellResult(waiting));
+      if (!Number.isInteger(readiness.port) || readiness.port<1024 || readiness.port>65535) throw new Error('Invalid desktop agent port');
+      this.remotePort=readiness.port;
       this.checkOpen();
-      this.emit('log', 'Opening the official WDB tunnel…');
+      this.emit('log', 'Opening the wdb tunnel…');
       this.forward = await this.wdb.forward(this.remotePort, error => this.fail(error));
       this.checkOpen();
   }
@@ -116,6 +122,7 @@ class Session extends EventEmitter {
           this.hello = true; socket.setTimeout(20000); this.emit('log', `${hello.capture || 'capture'} → ${hello.scaling || 'scaling'} → ${hello.encoder || 'h264'}; ${hello.width}x${hello.height}`); this.emit('hello', hello);
         } else if (message.type === TYPES.VIDEO && this.hello) this.emit('video', message.payload);
         else if (message.type === TYPES.STATS && this.hello) this.emit('server-stats', JSON.parse(message.payload));
+        else if (message.type === TYPES.CURSOR && this.hello) this.emit('cursor', validateCursor(message.payload));
         else throw new Error('Unexpected agent message');
       } catch (e) { this.fail(e); }
     });

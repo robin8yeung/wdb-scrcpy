@@ -3,7 +3,7 @@
 const { parseOptions } = require('../src/options');
 const { Session } = require('../src/session');
 const { NativeViewer, resolveNative } = require('../src/native-viewer');
-const HELP = `wdb-scrcpy — native Windows desktop over official WDB
+const HELP = `wdb-scrcpy — native Windows desktop over wdb
 
 Usage: wdb-scrcpy [options]
 
@@ -24,7 +24,7 @@ Usage: wdb-scrcpy [options]
   -v, --version             Print version
   -h, --help                Print this help
 
-Connect with official wdb first. One connected device is selected automatically.
+Connect with wdb first. One connected device is selected automatically.
 Missing server files are deployed through WDB before the window opens.
 Close the independent native window or press Ctrl+C to stop.
 Supported options follow scrcpy v5.1; pending features: docs/PARITY.md.`;
@@ -62,7 +62,7 @@ async function main(argv) {
   const stop = () => { interrupted = true; viewer.endInput(); void session.close(); };
   process.once('SIGINT', stop); process.once('SIGTERM', stop);
   try {
-    log('info', 'Preparing Windows desktop through official wdb…');
+    log('info', 'Preparing Windows desktop through wdb…');
     await session.prepare();
     if (session.closing) return;
     await session.connect();

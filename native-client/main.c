@@ -20,6 +20,7 @@
 #endif
 #include "app_icon.h"
 #include "command_keys.h"
+#include "cursor.h"
 #ifdef __APPLE__
 void wdb_apply_app_icon(void);
 #endif
@@ -45,8 +46,10 @@ static int windows_utf8_args(int *argc,char ***argv) {
 typedef struct {
     SDL_mutex *mutex;
     AVFrame *pending;
+    CursorImage *cursor_pending;
     SDL_atomic_t quit, done, failed, frames;
-    int width, height, no_control, decode_only;
+    int width, height, no_control, decode_only, framed_input;
+    unsigned video_remaining;
     const char *container;
 } State;
 
@@ -73,9 +76,31 @@ static void paste_text(void) {
     }
     SDL_free(value);
 }
+static int read_exact(State *s,unsigned char *bytes,unsigned length) {
+    unsigned done=0;
+    while(done<length) { if(SDL_AtomicGet(&s->quit))return 0;int count=(int)input_read(0,bytes+done,length-done);if(count<=0)return done?-1:0;done+=(unsigned)count; }
+    return 1;
+}
 static int read_media(void *opaque, uint8_t *buf, int size) {
     State *s=opaque;
     if (SDL_AtomicGet(&s->quit)) return AVERROR_EOF;
+    if(s->framed_input) {
+        while(!s->video_remaining) {
+            unsigned char header[5];int result=read_exact(s,header,5);if(result<=0)return result<0?AVERROR_INVALIDDATA:AVERROR_EOF;
+            unsigned length=((unsigned)header[0]<<24)|((unsigned)header[1]<<16)|((unsigned)header[2]<<8)|header[3];
+            if(length<1 || length>1048577)return AVERROR_INVALIDDATA;
+            length--;
+            if(header[4]==2){s->video_remaining=length;continue;}
+            if(header[4]!=6 || length<9 || length>9+256*256*4)return AVERROR_INVALIDDATA;
+            unsigned char *payload=malloc(length);if(!payload)return AVERROR(ENOMEM);
+            result=read_exact(s,payload,length);CursorImage *image=result==1?cursor_packet(payload,length):NULL;free(payload);
+            if(!image)return AVERROR_INVALIDDATA;
+            SDL_LockMutex(s->mutex);cursor_image_free(s->cursor_pending);s->cursor_pending=image;SDL_UnlockMutex(s->mutex);
+            if(!s->decode_only){SDL_Event event;SDL_zero(event);event.type=SDL_USEREVENT;SDL_PushEvent(&event);}
+        }
+        if((unsigned)size>s->video_remaining)size=(int)s->video_remaining;
+        int count=(int)input_read(0,buf,(unsigned)size);if(count<=0)return AVERROR_INVALIDDATA;s->video_remaining-=(unsigned)count;return count;
+    }
     int count=(int)input_read(0,buf,(unsigned)size);
     return count>0 ? count : AVERROR_EOF;
 }
@@ -165,6 +190,7 @@ static SDL_Rect fitted(int w,int h,int width,int height) {
     return r;
 }
 static int pointer(SDL_Window *window, State *s, int x,int y, int dragging) {
+    if(!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS))return 0;
     int w,h; SDL_GetWindowSize(window,&w,&h); SDL_Rect r=fitted(w,h,s->width,s->height);
     if (r.w<=0 || r.h<=0 || (!dragging && (x<r.x || x>=r.x+r.w || y<r.y || y>=r.y+r.h))) return 0;
     double nx=fmax(0,fmin(1,(double)(x-r.x)/r.w)), ny=fmax(0,fmin(1,(double)(y-r.y)/r.h));
@@ -217,6 +243,7 @@ int main(int argc,char **argv) {
             printf("{\"arch\":\"%s\",\"ffmpeg\":\"%s\",\"ffmpegLicense\":\"%s\",\"sdl\":\"%u.%u.%u\"}\n",arch,av_version_info(),avcodec_license(),version.major,version.minor,version.patch); return 0;
         }
         if (!strcmp(argv[i],"--decode-only")) s.decode_only=1;
+        else if (!strcmp(argv[i],"--framed-input")) s.framed_input=1;
         else if (!strcmp(argv[i],"--no-control")) s.no_control=1;
         else if (!strcmp(argv[i],"--fullscreen")) fullscreen=1;
         else if (!strcmp(argv[i],"--borderless")) borderless=1;
@@ -240,7 +267,7 @@ int main(int argc,char **argv) {
     if (SDL_Init(s.decode_only ? SDL_INIT_TIMER : SDL_INIT_VIDEO|SDL_INIT_EVENTS|SDL_INIT_TIMER)<0) { fprintf(stderr,"SDL: %s\n",SDL_GetError()); return 1; }
     s.mutex=SDL_CreateMutex();
     if (!s.mutex) { SDL_Quit(); return 1; }
-    if (s.decode_only) { emit("{\"event\":\"decoder-ready\"}"); int result=decode(&s); printf("{\"event\":\"decoded\",\"frames\":%d}\n",SDL_AtomicGet(&s.frames)); SDL_DestroyMutex(s.mutex); SDL_Quit(); return result; }
+    if (s.decode_only) { emit("{\"event\":\"decoder-ready\"}"); int result=decode(&s); printf("{\"event\":\"decoded\",\"frames\":%d}\n",SDL_AtomicGet(&s.frames)); cursor_image_free(s.cursor_pending); SDL_DestroyMutex(s.mutex); SDL_Quit(); return result; }
 #if defined(__APPLE__) || defined(_WIN32)
     const char *driver=SDL_GetCurrentVideoDriver();
 #ifdef __APPLE__
@@ -275,6 +302,7 @@ int main(int argc,char **argv) {
     unsigned char keys[SDL_NUM_SCANCODES]; memset(keys,0,sizeof(keys));
     CommandKeys command_keys; command_keys_reset(&command_keys);
     unsigned rendered=0; Uint64 last_stats=SDL_GetTicks64();
+    CursorView cursor_view={0};cursor_view.applied=-1;
     SDL_StartTextInput();
     while (running) {
         SDL_Event event;
@@ -296,6 +324,8 @@ int main(int argc,char **argv) {
                     dragging=down; SDL_CaptureMouse(down?SDL_TRUE:SDL_FALSE);
                 }
             } else if (event.type==SDL_MOUSEWHEEL) {
+                int px,py;SDL_GetMouseState(&px,&py);int ww,wh;SDL_GetWindowSize(window,&ww,&wh);SDL_Rect area=fitted(ww,wh,s.width,s.height);
+                if(!(SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS) || px<area.x || px>=area.x+area.w || py<area.y || py>=area.y+area.h)continue;
                 int delta=event.wheel.y*120*(event.wheel.direction==SDL_MOUSEWHEEL_FLIPPED?-1:1); if(delta>1200)delta=1200; if(delta< -1200)delta= -1200;
                 printf("{\"type\":\"wheel\",\"delta\":%d}\n",delta); fflush(stdout);
             } else if (event.type==SDL_KEYDOWN || event.type==SDL_KEYUP) {
@@ -317,7 +347,8 @@ int main(int argc,char **argv) {
             } else if (event.type==SDL_TEXTINPUT && !(SDL_GetModState() & (KMOD_CTRL|KMOD_ALT|KMOD_GUI))) text(event.text.text);
         } while (SDL_PollEvent(&event));
         if (moved && !s.no_control) pointer(window,&s,mx,my,dragging);
-        SDL_LockMutex(s.mutex); AVFrame *next=s.pending; s.pending=NULL; SDL_UnlockMutex(s.mutex);
+        SDL_LockMutex(s.mutex); AVFrame *next=s.pending; s.pending=NULL; CursorImage *next_cursor=s.cursor_pending;s.cursor_pending=NULL; SDL_UnlockMutex(s.mutex);
+        if(next_cursor)cursor_view_set(&cursor_view,next_cursor);
         if (next) {
             if (!texture || tw!=next->width || th!=next->height) {
                 SDL_DestroyTexture(texture); tw=next->width; th=next->height; s.width=tw; s.height=th;
@@ -331,13 +362,15 @@ int main(int argc,char **argv) {
                 SDL_RenderClear(renderer); SDL_RenderCopy(renderer,texture,NULL,&dest); SDL_RenderPresent(renderer); rendered++;
             }
         }
+        int cw,ch;SDL_GetWindowSize(window,&cw,&ch);
+        if(!cursor_view_update(&cursor_view,window,fitted(cw,ch,s.width,s.height),s.no_control)){fprintf(stderr,"SDL cursor: %s\n",SDL_GetError());SDL_AtomicSet(&s.failed,1);running=0;}
         Uint64 now=SDL_GetTicks64();
         if (now-last_stats>=1000) { printf("{\"event\":\"stats\",\"decodedFrames\":%d,\"renderedFrames\":%u,\"elapsedMs\":%llu}\n",SDL_AtomicGet(&s.frames),rendered,(unsigned long long)now); fflush(stdout); last_stats=now; }
         if (SDL_AtomicGet(&s.done) && !next) running=0;
     }
     emit("{\"type\":\"release\"}"); emit("{\"type\":\"stop\"}");
-    SDL_AtomicSet(&s.quit,1); SDL_StopTextInput(); SDL_DestroyTexture(texture); SDL_DestroyRenderer(renderer); SDL_DestroyWindow(window);
+    SDL_AtomicSet(&s.quit,1); SDL_StopTextInput(); cursor_view_clear(&cursor_view); SDL_DestroyTexture(texture); SDL_DestroyRenderer(renderer); SDL_DestroyWindow(window);
     SDL_WaitThread(worker,NULL);
-    av_frame_free(&s.pending); SDL_DestroyMutex(s.mutex);
+    av_frame_free(&s.pending); cursor_image_free(s.cursor_pending); SDL_DestroyMutex(s.mutex);
     int result=SDL_AtomicGet(&s.failed); SDL_Quit(); return result ? 1 : 0;
 }

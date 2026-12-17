@@ -9,7 +9,7 @@ function fakeChild() {
   child.kill = () => { queueMicrotask(() => { child.stdout.end(); child.stderr.end(); child.emit('close', 0); }); return true; };
   return child;
 }
-test('runtime uses the published public CLI, device selectors stay separate argv, PowerShell literals escape quotes', async () => {
+test('runtime uses the pinned fork public CLI, device selectors stay separate argv, PowerShell literals escape quotes', async () => {
   let invocation;
   const wdb = new Wdb({ device: 'host:18766', config: '/a path/config' }, (exe, args, options) => {
     invocation = { exe, args, options }; const child = fakeChild();
@@ -18,7 +18,7 @@ test('runtime uses the published public CLI, device selectors stay separate argv
   });
   assert.deepEqual(await wdb.run(['info']), { version: 'test' });
   assert.equal(invocation.exe, process.execPath);
-  assert.match(invocation.args[0], /wdb-forward-host\.js$/); assert.equal(invocation.args[1], cliPath()); assert.match(cliPath().replaceAll('\\', '/'), /node_modules\/@tsingwill\/wdb\/bin\/wdb.js$/);
+  assert.match(invocation.args[0], /wdb-forward-host\.js$/); assert.equal(invocation.args[1], cliPath()); assert.match(cliPath().replaceAll('\\', '/'), /node_modules\/windows-debug-bridge\/bin\/wdb.js$/);
   assert.deepEqual(invocation.args.slice(2), ['--device', 'host:18766', '--config', '/a path/config', 'info', '--reconnect-timeout', '0', '--request-timeout', '15000', '--json']);
   assert.equal(invocation.options.shell, undefined);
   assert.equal(psQuote("C:\\O'Brien\\agent.ps1"), "'C:\\O''Brien\\agent.ps1'");
@@ -45,7 +45,7 @@ test('failed task inside a successful WDB response retains the actual error and 
   const wdb = new Wdb({}, () => { const child = fakeChild(); queueMicrotask(() => { child.stdout.end(JSON.stringify({ status: 'succeeded', data: { id: 'fixture-task', error: { code: 'PROCESS_FAILED', message: 'Process exited with code 1' } } })); child.emit('close', 1); }); return child; });
   await assert.rejects(wdb.run(['shell', '--script', 'throw']), error => error.code === 'PROCESS_FAILED' && error.taskId === 'fixture-task' && error.message.includes('Process exited with code 1'));
 });
-test('official forward errors retain their actual reason before readiness', async () => {
+test('wdb forward errors retain their actual reason before readiness', async () => {
   const wdb = new Wdb({}, () => { const child = fakeChild(); queueMicrotask(() => child.stdout.write('{"event":"error","error":{"code":"PAIRING_REQUIRED","message":"Approval expired"}}\n')); return child; });
   await assert.rejects(wdb.forward(23456, () => {}), /PAIRING_REQUIRED: Approval expired/);
 });

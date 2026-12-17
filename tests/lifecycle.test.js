@@ -69,13 +69,13 @@ test('deployment waits on a separate readiness-file task and never assumes live 
     async run(args) {
       calls.push(args);
       if (args[0] === 'info') return { streaming: { version: 1, tcpForward: true }, desktop: { available: true } };
-      if (args[0] === 'task' && args[1] === 'wait') return { data: { exitCode: 0, stdout: 'WDB_SCRCPY_READY' } };
+      if (args[0] === 'task' && args[1] === 'wait') return { data: { exitCode: 0, stdout: '{"port":43210}' } };
       if (args[0] === 'push' || args[0] === 'task') return {};
       if (args.includes('--detach')) return { id: 'fixture-task' };
       if (args[2].startsWith('$p=')) return { data: { exitCode: 0, stdout: JSON.stringify({ directory }) } };
       if (args[2].includes('@{compatible=')) return { data: { exitCode: 0, stdout: '{\"compatible\":false}' } };
       if (args[2].includes('ExtractToDirectory')) return { data: { exitCode: 0, stdout: 'WDB_SCRCPY_DEPLOYED' } };
-      if (args[2].startsWith('$deadline=')) return { data: { exitCode: 0, stdout: 'WDB_SCRCPY_READY\r\n' } };
+      if (args[2].startsWith('$deadline=')) return { data: { exitCode: 0, stdout: '{"port":43210}\r\n' } };
       return {};
     },
     async forward(port) { assert.equal(port, session.remotePort); return { host: '127.0.0.1', port: 10000, close: async () => { closed++; } }; }
@@ -100,4 +100,9 @@ test('bare startup rejects zero or multiple connections before deploying anythin
     await assert.rejects(new Session({}, { async run(args) { calls++; assert.deepEqual(args, ['devices']); return devices; } }).prepare(), /No connected|More than one/);
     assert.equal(calls, 1);
   }
+});
+
+test('expired approval is diagnosed before deployment without recommending reinstallation', async()=>{
+ const session=new Session({}, {async run(){return[{enabled:true,connected:false,connectionState:'approval_required'}]}});
+ await assert.rejects(session.prepare(),error=>/authorization needs renewal/.test(error.message)&&!error.message.includes('installer'));
 });

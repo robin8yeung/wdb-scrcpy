@@ -6,7 +6,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 [assembly: AssemblyTitle("wdb-scrcpy")]
 [assembly: AssemblyDescription("wdb-scrcpy command launcher")]
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.1.1.0")]
 internal static class WindowsLauncher {
     private static string Quote(string value) {
         var result=new StringBuilder("\""); int slashes=0;
@@ -28,7 +28,7 @@ internal static class WindowsLauncher {
             var payload=Path.Combine(root,"versions",version);
             var node=Path.Combine(payload,"runtime","node.exe");
             var entry=String.Equals(commandName,"wdb",StringComparison.OrdinalIgnoreCase)
-                ? Path.Combine(payload,"node_modules","@tsingwill","wdb","bin","wdb.js")
+                ? Path.Combine(payload,"node_modules","windows-debug-bridge","bin","wdb.js")
                 : Path.Combine(payload,"bin","wdb-scrcpy.js");
             var command=new StringBuilder(Quote(entry));
             foreach(var arg in args) command.Append(" ").Append(Quote(arg));

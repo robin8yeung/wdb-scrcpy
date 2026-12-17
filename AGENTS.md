@@ -4,7 +4,7 @@ The product must follow scrcpy's interaction model: a CLI launches one independe
 
 Develop only in this directory. The sibling wdb checkout is a reference, never a runtime dependency. Do not reset it until the replacement has passed actual Windows acceptance and the ownership of its changes has been checked.
 
-Use the pinned, published `@tsingwill/wdb` CLI through its documented public commands. Do not import wdb internals, add stream kinds to wdb, depend on `wdb screen`, or bypass pairing/certificate verification. Run the desktop agent as the logged-in user, never SYSTEM. Desktop locks and UAC are explicit limitations.
+Use the pinned `robin8yeung/wdb` fork CLI through its documented public commands. Client/server installation guidance must reference this fork and verified artifacts. Do not import wdb internals, add stream kinds to wdb, depend on `wdb screen`, or bypass pairing/certificate verification. Run the desktop agent as the logged-in user, never SYSTEM. Desktop locks and UAC are explicit limitations.
 
 Keep the full scrcpy feature matrix in docs/PARITY.md current. Pending features must fail explicitly, not silently degrade. Distinguish unit, simulated transport, Windows build, and real desktop acceptance. Never describe this project as full parity until the entire matrix has evidence.
 

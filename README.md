@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/icons/app.png" width="88" height="88" alt="wdb-scrcpy 应用图标" /></p>
 <h1 align="center">wdb-scrcpy</h1>
-<p align="center"><strong>用官方 WDB 连接 Windows，用独立原生窗口控制桌面。</strong></p>
+<p align="center"><strong>用 wdb 连接 Windows，用独立原生窗口控制桌面。</strong></p>
 <p align="center">
   <a href="https://github.com/robin8yeung/wdb-scrcpy/releases"><img src="https://img.shields.io/github/v/release/robin8yeung/wdb-scrcpy?include_prereleases" alt="预览版" /></a>
   <a href="https://github.com/robin8yeung/wdb-scrcpy/actions/workflows/release.yml"><img src="https://github.com/robin8yeung/wdb-scrcpy/actions/workflows/release.yml/badge.svg" alt="构建与安装自检" /></a>
@@ -10,7 +10,7 @@
 
 ## 一、项目介绍
 
-参考 scrcpy 的操作方式：**运行 CLI，打开 SDL/FFmpeg 原生窗口**。客户端面向 macOS 和 Windows，被控端是 Windows；使用官方 WDB 的配对、TLS 和转发能力。
+参考 scrcpy 的操作方式：**运行 CLI，打开 SDL/FFmpeg 原生窗口**。客户端面向 macOS 和 Windows，被控端是 Windows；使用 [robin8yeung/wdb fork](https://github.com/robin8yeung/wdb) 的配对、TLS 和转发能力。
 
 ![CLI 启动独立原生窗口的流程示意](docs/assets/overview.svg)
 
@@ -21,9 +21,9 @@
 
 ### 1. 一行安装客户端
 
-> **v0.1.0 开发预览**：当前 4K 源 → 1080p 持续约 22fps；25fps 保留为后续优化目标。尚未完成 scrcpy 全功能对齐，详见[验证范围](docs/ACCEPTANCE.md)。
+> **开发预览**：当前公开包为 v0.1.0；本地 0.1.1-dev.1 增加本地 Windows 光标渲染并切换至 wdb fork 客户端，尚未发布。当前 4K → 1080p 基线约 22fps，≥25fps 为后续目标。完整边界见[验证范围](docs/ACCEPTANCE.md)。
 
-发行包自带 **Node、原生窗口和动态库**，无需 npm、Homebrew、Visual Studio 或本地编译。安装到当前用户目录；已有 `wdb` 命令直接复用，缺失时提供随包的官方 CLI 入口。
+发行包自带 **Node、原生窗口和动态库**，无需 npm、Homebrew、Visual Studio 或本地编译。安装到当前用户目录；开发版内置固定版本的 wdb fork 客户端，不依赖相邻源码目录；已有 `wdb` 命令保留，缺失时提供随包入口。普通用户无需单独安装 Node/npm。
 
 **macOS 14+ · Apple Silicon / Intel**
 
@@ -41,7 +41,21 @@ irm https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.ps1 | 
 
 ### 2. 准备 WDB 连接
 
-被控电脑只需[官方 WDB 服务端](https://github.com/guoxiucai/wdb/releases/latest)，保持桌面已登录且解锁。无需预装 wdb-scrcpy 或 FFmpeg。连接与设备管理使用[官方 WDB CLI](https://github.com/guoxiucai/wdb#quick-start)。
+被控电脑安装 [wdb fork 的 Windows 服务端](https://github.com/robin8yeung/wdb/tree/main/release/0.1.2)，保持桌面已登录且解锁。无需预装 wdb-scrcpy 或 FFmpeg。连接与设备管理使用 `wdb`。
+
+本项目以 `robin8yeung/wdb` fork 为安装和验证基准。开发版内置客户端固定到该 fork 的 `8deb755` 快照，保留其 MIT 许可和来源记录。服务端自动允许私有网段跨子网访问的改进已完成升级/全新安装实测，但目前仍是本地开发包，尚未发布到 fork；现有公开 0.1.2 包不包含这项新修复。
+
+**独立安装 wdb 客户端（macOS / Windows，可选）**
+
+仅在本地客户端环境缺失，或需要独立管理连接时使用；需 Node.js ≥22、npm 和 Git：
+
+```sh
+npm install --global "git+https://github.com/robin8yeung/wdb.git#8deb7557006f567d7387847c6c332d20cfbf08a8"
+```
+
+**Windows 被控端安装**
+
+从上述 fork 的版本目录取得 `with-node-no-ffmpeg` 安装器和 `SHA256SUMS.txt`，正常确认 UAC。可执行的 PowerShell 下载、校验与启动命令见[安装说明](docs/INSTALL.md#wdb-fork)。版本发布状态以仓库实际产物为准。
 
 ### 3. 连接并打开窗口
 
@@ -50,7 +64,7 @@ wdb connect <Windows-IP>:18766
 wdb-scrcpy
 ```
 
-首次 WDB 连接在 Windows 弹窗中同意。已有唯一连接时，直接运行 **`wdb-scrcpy`**。CLI 检查远端版本与文件校验值；缺失或不兼容时，打印推送、校验和部署日志，随后打开可控制的原生窗口。兼容版本自动复用。
+首次 wdb 连接在 Windows 弹窗中同意。已有唯一连接时，直接运行 **`wdb-scrcpy`**。CLI 检查远端版本与文件校验值；缺失或不兼容时，打印推送、校验和部署日志，随后打开可控制的原生窗口。兼容版本自动复用。
 
 ![安装、连接与启动的三步示意](docs/assets/quick-start.svg)
 
@@ -62,17 +76,28 @@ wdb-scrcpy
 | CLI → 独立原生窗口 | 不使用浏览器、Electron 或 WebView |
 | H.264 画面、尺寸/码率/帧率参数 | 桌面复制 + GPU 缩放 + 系统编码；性能验收进行中 |
 | 鼠标、键盘、Unicode 文本粘贴 | Mac→Windows 主链已验证；完整布局/IME/多屏矩阵待补 |
+| 开发版：本地 Windows 光标、hover | 获焦且进入画面时切换，离开/失焦恢复本机光标；PC 现场光标正常移动 |
 | 全屏、标题、尺寸、置顶、无边框、只读入口 | 组合选项仍需更广泛 GUI 验收 |
 | 关闭/断线释放输入与进程 | 不自动重放输入，保留 Windows 权限保护 |
 
 当前开发预览在 **4K 源桌面 → 1080p** 动态场景下，持续提交渲染 **22.36fps**，解码 **23.41fps**。旧 GDI 路径约 8–9fps；已替换为桌面复制、GPU 缩放和硬编。**≥25fps 是后续优化目标**。CI 构建/离线解码不等于全平台 GUI 验收。[验证记录](docs/ACCEPTANCE.md)
 
 <a id="how-it-works"></a>
+### 开发版光标交互
+
+| 鼠标与窗口状态 | 本地显示 | Windows 输入 |
+| --- | --- | --- |
+| 窗口获焦，鼠标进入远程画面 | 本地绘制 Windows 箭头/手型/文本等光标 | 持续转发移动，保留 hover |
+| 移到画面外、黑边或窗口失焦 | 恢复 Mac / 本机默认光标 | 不发送普通悬停移动；失焦释放已按输入 |
+| `--no-control` 观看模式 | 本机默认光标；视频保留 PC 现场光标 | 不注入控制 |
+
+光标位置由本机鼠标决定，不等待视频回传；Windows 仅反馈图像、可见性和热点。PC 实体屏幕仍显示正常移动的系统光标。拖拽在捕获期间继续转发，结束或失焦后释放。
+
 ## 四、工作原理
 
 ![本机原生窗口、官方 WDB 与 Windows 普通用户桌面端](docs/assets/architecture.svg)
 
-客户端随包携带版本固定的 Windows 桌面端与编码运行时，通过官方 WDB 公开命令按需部署。会话以普通登录用户运行，仅监听 loopback；结束后回收会话目录和进程，保留已校验的部署缓存。
+客户端随包携带版本固定的 Windows 桌面端与编码运行时，通过 wdb 公开命令按需部署。会话以普通登录用户运行，仅监听 loopback；结束后回收会话目录和进程，保留已校验的部署缓存。
 
 <a id="commands"></a>
 ## 五、常用操作
@@ -107,6 +132,6 @@ npm run test:native
 
 ## 七、许可与致谢
 
-项目代码：[MIT](LICENSE)。官方 WDB、Node、SDL2、FFmpeg 保留各自许可，见[第三方说明](THIRD-PARTY-NOTICES.md)。本工具使用 FFmpeg 库（LGPLv2.1+），对应源码与构建方式随[发行版](https://github.com/robin8yeung/wdb-scrcpy/releases)提供。
+项目代码：[MIT](LICENSE)。wdb fork、Node、SDL2、FFmpeg 保留各自许可，见[第三方说明](THIRD-PARTY-NOTICES.md)。本工具使用 FFmpeg 库（LGPLv2.1+），对应源码与构建方式随[发行版](https://github.com/robin8yeung/wdb-scrcpy/releases)提供。
 
 应用图标以“一扇打开的窗，连接远方的 Windows”为主题重新生成。以上配图是流程示意，不冒充真实界面截图。

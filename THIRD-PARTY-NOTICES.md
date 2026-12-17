@@ -4,7 +4,7 @@ The project's own code license does not replace the licenses below.
 
 | Component | Version | License / source |
 | --- | --- | --- |
-| Official WDB CLI | 0.1.2 | MIT — https://github.com/guoxiucai/wdb |
+| wdb fork CLI | 0.1.2, commit `8deb755` | MIT — https://github.com/robin8yeung/wdb (fork of https://github.com/guoxiucai/wdb) |
 | ws (WDB dependency) | 8.22.1 | MIT — https://github.com/websockets/ws |
 | Node.js portable runtime | 24.15.0 | Node.js license and included third-party notices — https://nodejs.org/dist/v24.15.0/ |
 | SDL2 | 2.32.10 | zlib — https://github.com/libsdl-org/SDL/tree/release-2.32.10 |

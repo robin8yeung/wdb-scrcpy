@@ -1,6 +1,6 @@
 'use strict';
 const { Transform } = require('node:stream');
-const TYPES = Object.freeze({ HELLO: 1, VIDEO: 2, CONTROL: 3, ERROR: 4, STATS: 5 });
+const TYPES = Object.freeze({ HELLO: 1, VIDEO: 2, CONTROL: 3, ERROR: 4, STATS: 5, CURSOR: 6 });
 const MAX_FRAME = 1024 * 1024;
 function frame(type, payload) {
   if (!Object.values(TYPES).includes(type)) throw new Error('Unknown frame type');
@@ -46,4 +46,13 @@ function validateControl(value) {
   if (value.type === 'text' && (typeof value.text !== 'string' || value.text.length > 16384 || value.text.includes('\0'))) throw new Error('Invalid text');
   return value;
 }
-module.exports = { TYPES, MAX_FRAME, frame, Decoder, validateControl };
+function validateCursor(bytes) {
+  if (!Buffer.isBuffer(bytes) || bytes.length < 9 || bytes[0] > 1) throw new Error('Invalid cursor packet');
+  const width = bytes.readUInt16BE(1), height = bytes.readUInt16BE(3);
+  const x = bytes.readUInt16BE(5), y = bytes.readUInt16BE(7);
+  if (!bytes[0]) {
+    if (bytes.length !== 9 || width || height || x || y) throw new Error('Invalid hidden cursor');
+  } else if (!width || !height || width > 256 || height > 256 || x >= width || y >= height || bytes.length !== 9 + width * height * 4) throw new Error('Invalid cursor dimensions');
+  return bytes;
+}
+module.exports = { TYPES, MAX_FRAME, frame, Decoder, validateControl, validateCursor };

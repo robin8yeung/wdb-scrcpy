@@ -84,7 +84,7 @@ async function main() {
   const name = `wdb-scrcpy-${version}-${key}`, stage = path.join(stageParent, name);
   fs.mkdirSync(stage);
   try {
-    for (const item of ['bin', 'src', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'packaging/dependencies.json']) copy(path.join(root, item), path.join(stage, item));
+    for (const item of ['bin', 'src', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'packaging/dependencies.json', 'resources/wdb']) copy(path.join(root, item), path.join(stage, item));
     fs.rmSync(path.join(stage, 'agent/CompileCheck.csproj'), { force: true });
     fs.rmSync(path.join(stage, 'agent/obj'), { force: true, recursive: true });
     fs.rmSync(path.join(stage, 'agent/bin'), { force: true, recursive: true });
@@ -101,6 +101,11 @@ async function main() {
     fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify(pkg, null, 2));
     copy(path.join(root, 'package-lock.json'), path.join(stage, 'package-lock.json'));
     run(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['ci', '--omit=dev', '--omit=optional', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: stage, shell: process.platform === 'win32' });
+    // The fork repository also contains Windows installers/media binaries. Only
+    // its portable CLI source, docs and licenses belong in a desktop client.
+    const fork = path.join(stage, 'node_modules/windows-debug-bridge');
+    const portable = new Set(['bin','src','docs','skills','package.json','LICENSE','README.md','BUILD-INFO.json','SKILL-MANIFEST.json']);
+    for (const entry of fs.readdirSync(fork)) if (!portable.has(entry)) fs.rmSync(path.join(fork, entry), { recursive: true, force: true });
     fs.rmSync(path.join(stage, 'node_modules/.bin'), { recursive: true, force: true });
     const nodePin = pins.node[key], nodeArchive = path.join(cache, nodePin.file);
     download(`https://nodejs.org/dist/v${pins.node.version}/${nodePin.file}`, nodeArchive, nodePin.sha256);
@@ -116,6 +121,8 @@ async function main() {
     if (platform === 'darwin') {
       copy(path.join(root, '.runtime/native/wdb-scrcpy-viewer.app'), path.join(nativeOutput, 'wdb-scrcpy-viewer.app'));
       native = path.join(nativeOutput, 'wdb-scrcpy-viewer.app/Contents/MacOS/wdb-scrcpy-viewer');
+      const plist=path.join(nativeOutput,'wdb-scrcpy-viewer.app/Contents/Info.plist');
+      for (const key of ['CFBundleShortVersionString','CFBundleVersion']) run('/usr/libexec/PlistBuddy',['-c',`Set :${key} ${version.split('-')[0]}`,plist]);
       bundleMac(native, sdk, path.join(nativeOutput, 'wdb-scrcpy-viewer.app/Contents/Frameworks'));
     } else {
       native = path.join(nativeOutput, 'wdb-scrcpy-viewer.exe'); copy(path.join(root, '.runtime/native/wdb-scrcpy-viewer.exe'), native);
@@ -128,7 +135,7 @@ async function main() {
     const cleanEnv = { ...process.env, PATH: platform === 'win32' ? `${process.env.SystemRoot}\\System32;${process.env.SystemRoot}` : '/usr/bin:/bin:/usr/sbin:/sbin', DYLD_LIBRARY_PATH: '', DYLD_FALLBACK_LIBRARY_PATH: '', LD_LIBRARY_PATH: '' };
     const smoke = JSON.parse(run(runtime, [path.join(stage, 'bin/self-check.js')], { cwd: os.tmpdir(), env: cleanEnv }));
     if (smoke.status !== 'ok' || smoke.arch !== arch) throw new Error('Relocated package smoke test failed');
-    fs.writeFileSync(path.join(stage, 'BUILD-INFO.json'), JSON.stringify({ version, platform, arch, commit: run('git', ['rev-parse', 'HEAD'], { cwd: root }).trim(), node: pins.node.version, native: info, smoke }, null, 2));
+    fs.writeFileSync(path.join(stage, 'BUILD-INFO.json'), JSON.stringify({ version, platform, arch, commit: run('git', ['rev-parse', 'HEAD'], { cwd: root }).trim(), sourceDirty: !!run('git', ['status', '--porcelain'], { cwd: root }).trim(), node: pins.node.version, native: info, smoke }, null, 2));
     const extension = platform === 'win32' ? '.zip' : '.tar.gz', asset = path.join(dist, name + extension);
     if (fs.existsSync(asset)) throw new Error('Release asset already exists; use a new clean build/version: ' + asset);
     if (platform === 'win32') run('powershell.exe', ['-NoProfile', '-Command', `Compress-Archive -LiteralPath ${ps(stage)} -DestinationPath ${ps(asset)}`]);

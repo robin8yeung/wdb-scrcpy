@@ -9,7 +9,7 @@ wdb-scrcpy -m 1920 --max-fps=30 -b 8M
 wdb-scrcpy -nf
 ```
 
-已有一个 WDB 连接时无需参数。多个设备必须以 `-s/--serial` 选择；地址或设备 ID 传给官方 WDB。连接、授权、设备管理使用 `wdb`。
+已有一个 WDB 连接时无需参数。多个设备必须以 `-s/--serial` 选择；地址或设备 ID 传给wdb fork。连接、授权、设备管理使用 `wdb`。
 
 | scrcpy 选项 | 默认 | 本工具的 Windows 映射 |
 | --- | --- | --- |
@@ -32,4 +32,4 @@ wdb-scrcpy -nf
 
 退出码沿用 scrcpy：`0` 正常结束；`1` 启动失败；`2` 会话建立后连接或进程异常。操作系统强制杀死 CLI（例如 SIGKILL）时，已经死亡的进程无法打印异常；存活的监督进程通过父管道 EOF 回收转发，远端由断线/心跳/Job 回收。
 
-开发环境变量：`WDB_CONFIG` 选择官方 WDB 配置目录，`WDB_SCRCPY_NATIVE_BINARY` 选择原生开发构建。它们不是用户启动远程桌面所需参数。安装器通过内部 `bin/self-check.js` 离线检查运行时，不暴露自定义维护命令。
+开发环境变量：`WDB_CONFIG` 选择wdb fork 配置目录，`WDB_SCRCPY_NATIVE_BINARY` 选择原生开发构建。它们不是用户启动远程桌面所需参数。安装器通过内部 `bin/self-check.js` 离线检查运行时，不暴露自定义维护命令。

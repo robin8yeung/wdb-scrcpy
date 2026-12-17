@@ -3,12 +3,23 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 const readline = require('node:readline');
 const fs = require('node:fs');
+const { spawnSync } = require('node:child_process');
+const { missingClient, clientInstall, connectionHint } = require('./wdb-install');
 
 function cliPath() {
-  // Resolve only the registry-installed public executable, never ../wdb/src.
-  const manifest = require.resolve('@tsingwill/wdb/package.json');
+  // Resolve the pinned fork's declared public CLI, never the sibling checkout.
+  let manifest;
+  try { manifest = require.resolve('windows-debug-bridge/package.json'); }
+  catch (error) {
+    if (error.code !== 'MODULE_NOT_FOUND') throw error;
+    const npm = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['root','-g'], { encoding:'utf8', timeout:10000, windowsHide:true, shell:process.platform === 'win32' });
+    const root = npm.status === 0 ? npm.stdout.trim() : '';
+    const candidate = path.isAbsolute(root) && !/[\r\n]/.test(root) ? path.join(root,'windows-debug-bridge/package.json') : '';
+    if (!candidate || !fs.existsSync(candidate)) throw new Error(missingClient());
+    manifest = candidate;
+  }
   const pkg = JSON.parse(fs.readFileSync(manifest, 'utf8'));
-  if (pkg.version !== '0.1.2') throw new Error('Expected official @tsingwill/wdb 0.1.2; run npm ci');
+  if (pkg.name !== 'windows-debug-bridge' || !/^0\.1\.(?:[2-9]|[1-9][0-9]+)$/.test(pkg.version)) throw new Error('Incompatible wdb client.\n' + clientInstall());
   return path.resolve(path.dirname(manifest), typeof pkg.bin === 'string' ? pkg.bin : pkg.bin.wdb);
 }
 function psQuote(value) { return "'" + String(value).replaceAll("'", "''") + "'"; }
@@ -52,13 +63,13 @@ class Wdb {
         try {
           if (overflow) throw new Error('wdb output exceeded limit');
           let result;
-          try { result = JSON.parse(stdout); } catch { throw new Error('Invalid official WDB response: ' + (stderr.trim() || stdout.slice(0, 500) || 'no output')); }
+          try { result = JSON.parse(stdout); } catch { throw new Error('Invalid wdb response: ' + (stderr.trim() || stdout.slice(0, 500) || 'no output')); }
           const task = result.data?.task || result.data;
           const failure = result.error || task?.error;
           const allowed = args.includes('--detach') || (args[0] === 'task' && args[1] === 'get') ? ['succeeded', 'accepted', 'queued', 'running'] : ['succeeded'];
           if (code !== 0 || failure || !allowed.includes(result.status)) throw Object.assign(new Error(`${failure?.code || result.status}: ${failure?.message || stderr || 'wdb command failed'}${task?.id ? ` (task ${task.id})` : ''}`), { code: failure?.code, taskId: task?.id });
           resolve(result.data);
-        } catch (e) { reject(e); }
+        } catch (e) { reject(connectionHint(e)); }
       });
     });
   }
@@ -80,12 +91,12 @@ class Wdb {
       const fail = e => { if (stopped) return; if (ready) onFailure(e); else reject(e); void close(); };
       const timer = setTimeout(() => fail(new Error('wdb forward did not become ready')), 20000);
       child.once('error', fail);
-      child.once('close', () => { clearTimeout(timer); if (!stopped) fail(new Error('Official wdb forward closed' + (diagnostics.trim() ? ': ' + diagnostics.trim() : ''))); });
+      child.once('close', () => { clearTimeout(timer); if (!stopped) fail(new Error('wdb forward closed' + (diagnostics.trim() ? ': ' + diagnostics.trim() : ''))); });
       lines.on('line', line => {
         try {
           if (line.length > 65536) throw new Error('Oversized wdb event');
           const event = JSON.parse(line);
-          if (event.error) throw new Error((event.error.code ? event.error.code + ': ' : '') + (event.error.message || 'Official WDB forward failed'));
+          if (event.error) throw new Error((event.error.code ? event.error.code + ': ' : '') + (event.error.message || 'wdb forward failed'));
           if (event.event === 'ready') {
             if (ready || !['127.0.0.1', '::1'].includes(event.listen?.host) || !Number.isInteger(event.listen.port) || event.listen.port < 1 || event.listen.port > 65535) throw new Error('Invalid forward endpoint');
             ready = true; clearTimeout(timer); resolve({ ...event.listen, close });

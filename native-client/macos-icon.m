@@ -15,7 +15,15 @@ static WdbAboutController *aboutController;
 void wdb_apply_app_icon(void) {
     @autoreleasepool {
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-        [NSApp activateIgnoringOtherApps:YES];
+        if (@available(macOS 14.0, *)) [NSApp activate];
+        else [NSApp activateIgnoringOtherApps:YES];
+        for (NSWindow *window in NSApp.windows) {
+            if (window.canBecomeKeyWindow && window.contentView.frame.size.height > 100) {
+                window.collectionBehavior = (window.collectionBehavior & ~NSWindowCollectionBehaviorCanJoinAllSpaces) | NSWindowCollectionBehaviorMoveToActiveSpace;
+                [window makeKeyAndOrderFront:nil];
+                [window orderFrontRegardless];
+            }
+        }
         NSString *path = [[NSBundle mainBundle] pathForResource:@"app" ofType:@"icns"];
         NSImage *icon = [[NSImage alloc] initWithContentsOfFile:path];
         if (!icon) return;

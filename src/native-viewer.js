@@ -4,7 +4,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { EventEmitter } = require('node:events');
 const readline = require('node:readline');
-const { validateControl } = require('./protocol');
+const { validateControl, validateCursor, frame, TYPES } = require('./protocol');
 function resolveNative(options = {}) {
   const executable = process.platform === 'win32' ? 'wdb-scrcpy-viewer.exe' : 'wdb-scrcpy-viewer';
   const root = path.resolve(__dirname, '..');
@@ -25,12 +25,13 @@ class NativeViewer extends EventEmitter {
     super(); this.session = session; this.options = options; this.executable = executable; this.spawn = runner;
     this.on('failure', () => {});
     this.onHello = meta => this.start(meta);
-    this.onVideo = bytes => this.write(bytes);
-    session.on('hello', this.onHello); session.on('video', this.onVideo);
+    this.onVideo = bytes => this.write(frame(TYPES.VIDEO, bytes));
+    this.onCursor = bytes => { try { this.write(frame(TYPES.CURSOR, validateCursor(bytes))); } catch (error) { session.fail(error); } };
+    session.on('hello', this.onHello); session.on('video', this.onVideo); session.on('cursor', this.onCursor);
   }
   start(meta) {
     if (this.child || this.closing) return;
-    const args = ['--width', String(meta.width), '--height', String(meta.height), '--title', this.options.windowTitle || `wdb-scrcpy - ${this.session.info?.hostname || 'Windows'}`];
+    const args = ['--framed-input', '--width', String(meta.width), '--height', String(meta.height), '--title', this.options.windowTitle || `wdb-scrcpy - ${this.session.info?.hostname || 'Windows'}`];
     if (meta.container === 'nut') args.push('--format', 'nut');
     if (this.options.noControl) args.push('--no-control');
     if (this.options.fullscreen) args.push('--fullscreen');
@@ -53,7 +54,7 @@ class NativeViewer extends EventEmitter {
       try {
         if (line.length > 65536) throw new Error('Native control exceeded message limit');
         const message = JSON.parse(line);
-        if (['ready', 'stats', 'first-frame'].includes(message.event)) { this.emit(message.event, message); return; }
+        if (['ready', 'stats', 'first-frame', 'cursor'].includes(message.event)) { this.emit(message.event, message); return; }
         validateControl(message);
         if (message.type === 'stop') { this.endInput('viewer'); void this.session.close(); }
         else this.session.control(message);
@@ -70,6 +71,7 @@ class NativeViewer extends EventEmitter {
     if (this.closePromise) return this.closePromise;
     this.endInput();
     this.session.removeListener('hello', this.onHello); this.session.removeListener('video', this.onVideo);
+    this.session.removeListener('cursor', this.onCursor);
     this.closePromise = (async () => {
       if (!this.child) return;
       const terminate = setTimeout(() => this.child.kill('SIGTERM'), 3000);

@@ -140,7 +140,11 @@ namespace WdbScrcpy {
             if (type == "pointer") {
                 double x=Convert.ToDouble(msg["x"]), y=Convert.ToDouble(msg["y"]);
                 if (Double.IsNaN(x) || Double.IsNaN(y) || x<0 || x>1 || y<0 || y>1) throw new InvalidDataException("Invalid position");
-                if (!SetPhysicalCursorPos(Bounds.X+(int)Math.Round(x*(Bounds.Width-1)), Bounds.Y+(int)Math.Round(y*(Bounds.Height-1)))) throw new InvalidOperationException("SetPhysicalCursorPos failed");
+                System.Drawing.Rectangle desktop=monitors[0];for(int i=1;i<monitors.Length;i++)desktop=System.Drawing.Rectangle.Union(desktop,monitors[i]);
+                int px=Bounds.X+(int)Math.Round(x*(Bounds.Width-1)),py=Bounds.Y+(int)Math.Round(y*(Bounds.Height-1));
+                // Absolute virtual-desktop input generates normal Windows mouse
+                // movement/hover events without DPI-virtualized cursor APIs.
+                Inject(new INPUT { type=0, data=new UNION { mouse=new MOUSE { x=(int)Math.Round((px-desktop.X)*65535.0/Math.Max(1,desktop.Width-1)), y=(int)Math.Round((py-desktop.Y)*65535.0/Math.Max(1,desktop.Height-1)), flags=0xc001 } } });
             } else if (type == "button") {
                 int button=Convert.ToInt32(msg["button"]); if (button<0 || button>4) throw new InvalidDataException("Invalid button");
                 bool down=(bool)msg["down"]; Button(button,down); if (down) Buttons.Add(button); else Buttons.Remove(button);
@@ -207,16 +211,17 @@ namespace WdbScrcpy {
         }
         static int MonitorIndex;
         public static void Run(int port, string token, string ffmpeg, int monitor, double fps, int bitrate, int maxSize, bool readOnly, string readyPath) {
-            if (port<1024 || port>65535 || token.Length!=64 || Double.IsNaN(fps) || Double.IsInfinity(fps) || fps<0 || fps>240 || bitrate<0 || maxSize<0 || maxSize>65535) throw new ArgumentException("Invalid configuration");
+            if ((port!=0 && port<1024) || port<0 || port>65535 || token.Length!=64 || Double.IsNaN(fps) || Double.IsInfinity(fps) || fps<0 || fps>240 || bitrate<0 || maxSize<0 || maxSize>65535) throw new ArgumentException("Invalid configuration");
             SetProcessDPIAware(); SetErrorMode(0x0002); EnsureDesktop();
             if(Process.GetCurrentProcess().SessionId==0) throw new InvalidOperationException("DESKTOP_UNAVAILABLE: Session 0 is not a user desktop");
             var screens=PhysicalMonitors();
             if (monitor<0 || monitor>=screens.Length) throw new ArgumentException("MONITOR_UNAVAILABLE");
             MonitorIndex=monitor; Bounds=screens[monitor]; ReadOnly=readOnly;
-            var listener=new TcpListener(IPAddress.Loopback,port); TcpClient client=null; Timer timer=null; Thread reader=null;
+            var listener=new TcpListener(IPAddress.Loopback,port); TcpClient client=null; Timer timer=null; Thread reader=null; CursorMonitor cursor=null;
             try {
                 listener.Start(1);
-                File.WriteAllText(readyPath,"ready");
+                File.WriteAllText(readyPath+".tmp",new JavaScriptSerializer().Serialize(new {port=((IPEndPoint)listener.LocalEndpoint).Port}));
+                File.Move(readyPath+".tmp",readyPath);
                 Console.WriteLine("WDB_SCRCPY_READY"); Console.Out.Flush();
                 var accept=listener.BeginAcceptTcpClient(null,null);
                 if (!accept.AsyncWaitHandle.WaitOne(45000)) throw new TimeoutException("No client connected within 45 seconds");
@@ -230,7 +235,7 @@ namespace WdbScrcpy {
                 int width=Math.Max(2,((int)(Bounds.Width*scale)/2)*2), height=Math.Max(2,((int)(Bounds.Height*scale)/2)*2);
                 if(width>8192 || height>8192) throw new InvalidOperationException("Unsupported capture dimensions; use --max-size");
                 string source=String.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "-hide_banner -loglevel warning -f lavfi -i \"ddagrab=output_idx={0}:framerate={1}:dup_frames=0",monitor,fps);
+                    "-hide_banner -loglevel warning -f lavfi -i \"ddagrab=output_idx={0}:framerate={1}:draw_mouse={2}:dup_frames=0",monitor,fps,readOnly?1:0);
                 string capture=source+String.Format(System.Globalization.CultureInfo.InvariantCulture,
                     ",scale_d3d11=width={0}:height={1}:format=nv12",width,height);
                 string rate=String.Format(System.Globalization.CultureInfo.InvariantCulture," -b:v {0} -g {1} -bf 0",bitrate,Math.Max(1,(int)Math.Ceiling(fps)));
@@ -273,8 +278,9 @@ namespace WdbScrcpy {
                 Encoder.Start(); OwnEncoder(); Encoder.BeginErrorReadLine();
                 SendJson(1,new { version=1, codec="h264", container="nut", capture="desktop-duplication", scaling=scaler, encoder=backend, lowPower=prefix.Contains("-low_power 1"), width=width,height=height,fps=fps,monitor=monitor,
                     bounds=new { x=Bounds.X,y=Bounds.Y,width=Bounds.Width,height=Bounds.Height },
-                    capabilities=new { video=true, keyboard=!readOnly,mouse=!readOnly,text=!readOnly,audio=false,clipboard=false,touch=false,gamepad=false,virtualDisplay=false } });
+                    capabilities=new { video=true, keyboard=!readOnly,mouse=!readOnly,text=!readOnly,cursor=!readOnly,audio=false,clipboard=false,touch=false,gamepad=false,virtualDisplay=false } });
                 Running=true; LastPing=Stopwatch.GetTimestamp(); long start=LastPing;
+                if(!readOnly)cursor=new CursorMonitor(payload=>Send(6,payload),error=>{if(Running)try{SendJson(4,new {message=error.Message});}catch{}Running=false;try{client.Close();}catch{}try{if(!Encoder.HasExited)Encoder.Kill();}catch{}});
                 timer=new Timer(s=>{
                     long now=Stopwatch.GetTimestamp();
                     try { SendJson(5,new { encodedFrames=Interlocked.Read(ref EncodedFrames),elapsedMs=(long)((now-start)*1000.0/Stopwatch.Frequency) }); } catch { Running=false; try { client.Close(); } catch {} try { if(!Encoder.HasExited) Encoder.Kill(); } catch {} }
@@ -298,6 +304,7 @@ namespace WdbScrcpy {
             } finally {
                 Running=false; if(timer!=null) timer.Dispose();
                 if(client!=null) client.Close(); listener.Stop();
+                if(cursor!=null)cursor.Dispose();
                 if(Encoder!=null) { try { if(!Encoder.HasExited) Encoder.Kill(); Encoder.WaitForExit(5000); } catch {} Encoder.Dispose(); }
                 if(EncoderJob!=IntPtr.Zero) { CloseHandle(EncoderJob); EncoderJob=IntPtr.Zero; }
                 if(reader!=null) reader.Join(2000); Release();

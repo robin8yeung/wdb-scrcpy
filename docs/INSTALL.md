@@ -3,7 +3,7 @@
 ## 支持范围
 
 - 客户端：macOS 14+（arm64/x64）、Windows 10/11 x64（PowerShell 5.1、系统 .NET Framework 4.8）。
-- 被控端：官方 WDB Windows 服务端、解锁的普通用户桌面及系统 .NET Framework 4.8。无需另外安装桌面端或 FFmpeg。
+- 被控端：wdb fork Windows 服务端、解锁的普通用户桌面及系统 .NET Framework 4.8。无需另外安装桌面端或 FFmpeg。
 - 客户端运行时与原生动态库包含在发行包内。Windows ARM64、Linux 暂未打包。
 
 ## 一行安装
@@ -29,7 +29,7 @@ irm https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.ps1 | 
 | Windows 文件 | `%LOCALAPPDATA%\Programs\wdb-scrcpy\versions\<version>` |
 | Windows 命令 | `%LOCALAPPDATA%\Programs\wdb-scrcpy\bin\wdb-scrcpy.exe` |
 
-会添加当前用户 PATH；新开终端生效。已有 `wdb` 命令不覆盖；缺失时用随包 Node 提供固定版本的官方 CLI 入口，无需另装 Node/npm。不会修改执行策略或安全软件。重复安装相同哈希版本可重复执行，哈希不同的同名版本不会覆盖。
+会添加当前用户 PATH；新开终端生效。已有 `wdb` 命令不覆盖；缺失时用随包 Node 提供固定版本的 fork CLI 入口，无需另装 Node/npm。不会修改执行策略或安全软件。重复安装相同哈希版本可重复执行，哈希不同的同名版本不会覆盖。
 
 ## 固定版本、路径与离线安装
 
@@ -48,6 +48,26 @@ Get-Content .\install.ps1 -Raw | Invoke-Expression
 
 离线模式同样验证校验和与原生解码器。重新运行一行安装即为更新；安装器只切换自己的命令入口，保留旧版本目录。安装失败时当前版本保留。
 
+<a id="wdb-fork"></a>
+## wdb fork 环境
+
+本地发行包的开发版自带 `robin8yeung/wdb` 客户端。公开 v0.1.0 仍为此前客户端；本地 0.1.1-dev.1 尚未发布。环境缺失时的独立客户端安装（macOS Terminal / Windows PowerShell，需 Node.js ≥22、npm 和 Git）：
+
+```sh
+npm install --global "git+https://github.com/robin8yeung/wdb.git#8deb7557006f567d7387847c6c332d20cfbf08a8"
+```
+
+Windows 被控端当前公开安装器可用下列 PowerShell 命令下载、校验并正常启动 UAC；这是 fork 已公开的 0.1.2 包，尚不包含本地验证中的新私有网段默认策略：
+
+```powershell
+$wdbSetup = Join-Path $env:TEMP ('wdb-' + [guid]::NewGuid().ToString('N') + '.exe')
+Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/robin8yeung/wdb/8deb7557006f567d7387847c6c332d20cfbf08a8/release/0.1.2/wdb-server-0.1.2-windows-x64-with-node-no-ffmpeg-setup.exe' -OutFile $wdbSetup
+if ((Get-FileHash -LiteralPath $wdbSetup -Algorithm SHA256).Hash -ine 'e857545a260cc09d605c3c77cf2ac3fc0f5a15bbf67741b76f7af684b154481d') { throw 'wdb installer checksum mismatch' }
+Start-Process -FilePath $wdbSetup -Wait
+```
+
+新私有网段策略开发包的源码/安装器已在同一设备完成升级、空数据全新安装和 Mac 跨子网直连验证；公开发布需以 fork 新产物及校验值为准，不用旧包冒充新修复。
+
 ## 首次连接
 
 ```sh
@@ -55,11 +75,11 @@ wdb connect <Windows-IP>:18766
 wdb-scrcpy
 ```
 
-本地用官方 WDB CLI 建立连接后，wdb-scrcpy 自动检查、推送并部署随包的 Windows 桌面端。日志显示每一阶段；缓存目录为 `%LOCALAPPDATA%\wdb-scrcpy\server\<version>-<digest>`，每次复用均校验关键文件。
+本地用wdb fork CLI 建立连接后，wdb-scrcpy 自动检查、推送并部署随包的 Windows 桌面端。日志显示每一阶段；缓存目录为 `%LOCALAPPDATA%\wdb-scrcpy\server\<version>-<digest>`，每次复用均校验关键文件。
 
-连接授权、临时许可、证书变化均按官方 WDB 处理。出现审批弹窗需要 Windows 操作者同意；证书变化不自动接受。目标锁屏/UAC/UIPI限制不通过 SYSTEM 回退绕过。
+连接授权、临时许可、证书变化均按wdb fork 处理。出现审批弹窗需要 Windows 操作者同意；证书变化不自动接受。目标锁屏/UAC/UIPI限制不通过 SYSTEM 回退绕过。
 
-安装器的内部自检不联网、不接入桌面，只验证随包运行时、官方 WDB 模块和 H.264 原生解码。它通过不能证明目标网络或所有 GUI 功能可用。
+安装器的内部自检不联网、不接入桌面，只验证随包运行时、wdb fork 模块和 H.264 原生解码。它通过不能证明目标网络或所有 GUI 功能可用。
 
 当前包为未公证/未使用发行证书签名的开发预览，企业安全策略可能限制执行；安装脚本不会自动移除系统保护或跳过系统授权。
 

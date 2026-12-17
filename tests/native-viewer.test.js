@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { EventEmitter, once } = require('node:events');
 const { PassThrough } = require('node:stream');
 const { NativeViewer, resolveNative } = require('../src/native-viewer');
+const { frame, TYPES } = require('../src/protocol');
 function fixture() {
   const session = new EventEmitter(); session.info = { hostname: 'Windows fixture' }; session.controls = []; session.failures = [];
   session.control = value => session.controls.push(value);
@@ -21,7 +22,10 @@ test('native process receives media bytes and routes native controls without ope
   assert.equal(invocation.file, '/native/viewer'); assert.ok(invocation.args.includes('--fullscreen'));
   assert.equal(invocation.options.shell, undefined);
   const media = once(child.stdin, 'data'); session.emit('video', Buffer.from([0, 0, 0, 1]));
-  assert.deepEqual((await media)[0], Buffer.from([0, 0, 0, 1]));
+  assert.deepEqual((await media)[0], frame(TYPES.VIDEO, Buffer.from([0, 0, 0, 1])));
+  const cursor = once(child.stdin, 'data'); session.emit('cursor', Buffer.alloc(9));
+  assert.deepEqual((await cursor)[0], frame(TYPES.CURSOR, Buffer.alloc(9)));
+  assert.ok(invocation.args.includes('--framed-input'));
   const ready = once(viewer, 'ready'); child.stdout.write('{"event":"ready","width":1280,"height":720}\n');
   assert.equal((await ready)[0].width, 1280);
   const first = once(viewer, 'first-frame'); child.stdout.write('{\"event\":\"first-frame\",\"width\":1280,\"height\":720}\n');
@@ -29,7 +33,7 @@ test('native process receives media bytes and routes native controls without ope
   child.stdout.write('{"type":"key","code":"KeyA","down":true}\n'); assert.equal(session.controls[0].code, 'KeyA');
   child.stdout.write('{"type":"stop"}\n'); assert.equal(child.stdin.writableEnded, true); assert.equal(session.closing, true);
   child.emit('close', 0); await Promise.all([viewer.close(), viewer.close()]);
-  assert.equal(session.listenerCount('video'), 0);
+  assert.equal(session.listenerCount('video'), 0); assert.equal(session.listenerCount('cursor'), 0);
 });
 test('a decoder failure cannot be hidden by its preceding stop message', async () => {
   const { session, child, viewer } = fixture();

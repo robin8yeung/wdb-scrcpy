@@ -1,6 +1,6 @@
 'use strict';
 // Public names/defaults follow scrcpy v5.1 app/src/cli.c. Transport selection
-// maps scrcpy's serial to official WDB's device selector; connection stays in wdb.
+// maps scrcpy's serial to wdb's device selector; connection stays in wdb.
 function parseOptions(argv) {
   const options = { fps: 0, bitrate: 8000000, maxSize: 0, monitor: 0, verbosity: 'info' };
   const values = { '-s': 'device', '--serial': 'device', '-b': 'bitrate', '--video-bit-rate': 'bitrate', '-m': 'maxSize', '--max-size': 'maxSize', '--max-fps': 'fps', '--display-id': 'monitor', '-V': 'verbosity', '--verbosity': 'verbosity', '--window-title': 'windowTitle', '--window-width': 'windowWidth', '--window-height': 'windowHeight' };
@@ -14,7 +14,7 @@ function parseOptions(argv) {
     }
     if (booleans[arg]) { if (attached !== undefined) throw new Error(`Option ${arg} does not take a value`); options[booleans[arg]] = true; continue; }
     const key = values[arg];
-    if (!key) throw new Error(`Unsupported option: ${arg}. See docs/PARITY.md for implementation status. Connect and manage devices with official wdb.`);
+    if (!key) throw new Error(`Unsupported option: ${arg}. See docs/PARITY.md for implementation status. Connect and manage devices with wdb.`);
     const value = attached === undefined ? argv[++i] : attached;
     if (!value || value.startsWith('--')) throw new Error(`Missing value for ${arg}`);
     options[key] = value;

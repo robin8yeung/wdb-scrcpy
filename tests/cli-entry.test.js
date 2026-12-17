@@ -13,6 +13,6 @@ test('connection management is rejected by the desktop CLI before any device acc
   const script = path.resolve(__dirname, '../bin/wdb-scrcpy.js');
   for (const command of ['connect', 'devices', 'info', 'disconnect']) {
     const result = spawnSync(process.execPath, [script, command], { encoding: 'utf8' });
-    assert.equal(result.status, 1); assert.match(result.stderr, /Connect and manage devices with official wdb/);
+    assert.equal(result.status, 1); assert.match(result.stderr, /Connect and manage devices with wdb/);
   }
 });

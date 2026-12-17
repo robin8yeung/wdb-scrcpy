@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { finished } = require('node:stream/promises');
-const { Decoder, frame, TYPES, MAX_FRAME, validateControl } = require('../src/protocol');
+const { Decoder, frame, TYPES, MAX_FRAME, validateControl, validateCursor } = require('../src/protocol');
 const { parseOptions } = require('../src/options');
 test('wire framing survives arbitrary splits and coalesced messages without changing video bytes', async () => {
   const video = Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 256));
@@ -35,4 +35,13 @@ test('scrcpy option names, aliases, defaults and unit suffixes are preserved', (
 });
 test('unsupported features and invented public options fail explicitly', () => {
   for (const args of [['devices'], ['connect', 'host'], ['--device', 'host'], ['--config', 'a'], ['--fps', '30'], ['--monitor', '0'], ['--remote-ffmpeg', 'x'], ['--ffmpeg-binary', 'x'], ['--native-binary', 'x'], ['--doctor'], ['--licenses'], ['--audio'], ['--max-fps', 'NaN'], ['--display-id', '-1'], ['--max-size'], ['--serial', '--no-control'], ['--video-bit-rate', '8MB'], ['--verbosity', 'silent'], ['--fullscreen=yes']]) assert.throws(() => parseOptions(args));
+});
+
+test('cursor packets preserve pixels/hotspots and reject unbounded or inconsistent bitmaps', () => {
+  const cursor = Buffer.alloc(9 + 2 * 3 * 4); cursor[0] = 1; cursor.writeUInt16BE(2, 1); cursor.writeUInt16BE(3, 3); cursor.writeUInt16BE(1, 5); cursor.writeUInt16BE(2, 7); cursor.fill(127, 9);
+  assert.equal(validateCursor(cursor), cursor); assert.equal(validateCursor(Buffer.alloc(9)).length, 9);
+  for (const bad of [cursor.subarray(0, -1), Buffer.alloc(8), Buffer.from([2,0,0,0,0,0,0,0,0])]) assert.throws(() => validateCursor(bad));
+  const hotspot = Buffer.from(cursor); hotspot.writeUInt16BE(2, 5); assert.throws(() => validateCursor(hotspot));
+  const large = Buffer.from(cursor); large.writeUInt16BE(257, 1); assert.throws(() => validateCursor(large));
+  const hidden = Buffer.from(cursor); hidden[0] = 0; assert.throws(() => validateCursor(hidden));
 });
