@@ -8,7 +8,7 @@
 
 ## 一行安装
 
-> **v0.1.0 开发预览**：4K 源 → 1080p 持续约 22fps，25fps 为后续优化目标。客户端支持范围与当前功能边界见 [README](../README.md) 和[验收记录](ACCEPTANCE.md)。
+> **v0.1.1 开发预览**。客户端支持范围与当前功能边界见 [README](../README.md) 和[验收记录](ACCEPTANCE.md)。
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.sh | bash
@@ -51,7 +51,7 @@ Get-Content .\install.ps1 -Raw | Invoke-Expression
 <a id="wdb-fork"></a>
 ## wdb fork 环境
 
-本地发行包的开发版自带 `robin8yeung/wdb` 客户端。公开 v0.1.0 仍为此前客户端；本地开发中的 0.1.1-dev.3 尚未发布。环境缺失时的独立客户端安装（macOS Terminal / Windows PowerShell，需 Node.js ≥22、npm）：
+v0.1.1 发行包自带 `robin8yeung/wdb` 客户端。环境缺失时的独立客户端安装（macOS Terminal / Windows PowerShell，需 Node.js ≥22、npm）：
 
 ```sh
 npm install --global https://github.com/robin8yeung/wdb/releases/download/v0.1.2-network.1/windows-debug-bridge-0.1.2.tgz
