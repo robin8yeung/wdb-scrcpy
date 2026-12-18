@@ -21,7 +21,7 @@
 
 ### 1. 一行安装客户端
 
-> **[v0.1.2 开发预览](https://github.com/robin8yeung/wdb-scrcpy/releases/tag/v0.1.2)** 支持版本更新提示和 `wdb-scrcpy upgrade`，修复 Windows 拦截输入时客户端持续无响应且无提示的问题。被控端需要 Windows 10 2004 或更高版本。
+> **[v0.1.3 开发预览](https://github.com/robin8yeung/wdb-scrcpy/releases/tag/v0.1.3)** 支持版本更新提示和 `wdb-scrcpy upgrade`，修复 Windows 拦截输入时客户端持续无响应且无提示的问题。被控端需要 Windows 10 2004 或更高版本。
 
 发行包自带 **Node、原生窗口和动态库**，无需 npm、Homebrew、Visual Studio 或本地编译。安装到当前用户目录；发行包内置固定版本的 wdb fork 客户端，不依赖相邻源码目录；已有 `wdb` 命令保留，缺失时提供随包入口。普通用户无需单独安装 Node/npm。
 

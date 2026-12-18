@@ -8,7 +8,7 @@
 
 ## 一行安装
 
-> **v0.1.2 开发预览**。客户端支持范围与当前功能边界见 [README](../README.md) 和[验收记录](ACCEPTANCE.md)。
+> **v0.1.3 开发预览**。客户端支持范围与当前功能边界见 [README](../README.md) 和[验收记录](ACCEPTANCE.md)。
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.sh | bash
@@ -33,7 +33,7 @@ irm https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.ps1 | 
 
 ## 检查更新和升级
 
-从 v0.1.2 起，启动远控会后台检查 GitHub 公开发行版，发现平台适用的新版时打印版本号及高亮升级命令。网络超时或 GitHub 不可用时正常启动远控窗口。
+从 v0.1.3 起，启动远控会后台检查 GitHub 公开发行版，发现平台适用的新版时打印版本号及高亮升级命令。网络超时或 GitHub 不可用时正常启动远控窗口。
 
 ```sh
 wdb-scrcpy upgrade
@@ -61,7 +61,7 @@ Get-Content .\install.ps1 -Raw | Invoke-Expression
 <a id="wdb-fork"></a>
 ## wdb fork 环境
 
-v0.1.2 发行包自带 `robin8yeung/wdb` 客户端。环境缺失时的独立客户端安装（macOS Terminal / Windows PowerShell，需 Node.js ≥22、npm）：
+v0.1.3 发行包自带 `robin8yeung/wdb` 客户端。环境缺失时的独立客户端安装（macOS Terminal / Windows PowerShell，需 Node.js ≥22、npm）：
 
 ```sh
 npm install --global https://github.com/robin8yeung/wdb/releases/download/v0.1.2-network.1/windows-debug-bridge-0.1.2.tgz
