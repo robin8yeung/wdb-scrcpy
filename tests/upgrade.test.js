@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { compareVersions, selectRelease, upgradeNotice, managedInstallation, upgrade } = require('../src/upgrade');
+const { compareVersions, selectRelease, latestVersion, upgradeNotice, managedInstallation, upgrade } = require('../src/upgrade');
 
 function release(version, platform = 'darwin-arm64.tar.gz') {
   return { tag_name: 'v' + version, draft: false, prerelease: true, assets: [
@@ -29,6 +29,21 @@ test('selects the numerically newest complete release for this platform, includi
 test('upgrade notice highlights the action in a terminal and stays plain in redirected logs', () => {
   assert.match(upgradeNotice('0.1.1', '0.1.2', true), /\x1b\[1;33mwdb-scrcpy upgrade\x1b\[0m/);
   assert.equal(upgradeNotice('0.1.1', '0.1.2', false), 'Update available: v0.1.1 → v0.1.2. Run wdb-scrcpy upgrade');
+});
+test('published static version and checksum are sufficient when the REST API is rate limited', async () => {
+  const candidate = '0.1.4';
+  const target = process.platform === 'win32' ? 'win32-x64.zip' : 'darwin-' + process.arch + '.tar.gz';
+  const calls = [];
+  const request = async url => {
+    calls.push(url);
+    if (url.includes('raw.githubusercontent.com')) return { ok: true, json: async () => ({ version: candidate }) };
+    if (url.endsWith('/SHA256SUMS.txt')) return { ok: true, text: async () => 'a'.repeat(64) + '  wdb-scrcpy-' + candidate + '-' + target + '\n' };
+    return { ok: false, status: 403 };
+  };
+  if (!['darwin','win32'].includes(process.platform)) return;
+  assert.equal(await latestVersion({ request }), candidate);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(url => !url.includes('api.github.com')));
 });
 test('upgrade respects custom install paths and refuses to downgrade or treat a checkout as an install', async t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'wdb-upgrade-'));

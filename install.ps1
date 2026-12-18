@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$version = if ($env:WDB_SCRCPY_VERSION) { $env:WDB_SCRCPY_VERSION -replace '^v','' } else { '0.1.3' }
+$version = if ($env:WDB_SCRCPY_VERSION) { $env:WDB_SCRCPY_VERSION -replace '^v','' } else { '0.1.4' }
 if ($version -notmatch '^\d+\.\d+\.\d+(-[A-Za-z0-9.-]+)?$') { throw 'Invalid release version' }
 if (-not [Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { throw 'This release supports Windows x64. ARM64 is not packaged.' }
 $installRoot = if ($env:WDB_SCRCPY_HOME) { $env:WDB_SCRCPY_HOME } else { Join-Path $env:LOCALAPPDATA 'Programs\wdb-scrcpy' }

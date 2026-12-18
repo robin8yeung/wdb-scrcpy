@@ -5,6 +5,8 @@ const { spawn } = require('node:child_process');
 const { version } = require('../package.json');
 
 const releasesUrl = 'https://api.github.com/repos/robin8yeung/wdb-scrcpy/releases?per_page=30';
+const channelUrl = 'https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/package.json';
+const downloadUrl = 'https://github.com/robin8yeung/wdb-scrcpy/releases/download/v';
 const root = path.resolve(__dirname, '..');
 const releaseVersion = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
@@ -18,10 +20,15 @@ function compareVersions(a, b) {
   return Number(!aSuffix) - Number(!bSuffix);
 }
 
-function selectRelease(releases, platform = process.platform, arch = process.arch) {
+function platformAsset(platform = process.platform, arch = process.arch) {
   const target = platform === 'darwin' && ['arm64', 'x64'].includes(arch) ? 'darwin-' + arch + '.tar.gz'
     : platform === 'win32' && arch === 'x64' ? 'win32-x64.zip' : null;
   if (!target) throw new Error('Upgrade is unavailable on this platform.');
+  return target;
+}
+
+function selectRelease(releases, platform = process.platform, arch = process.arch) {
+  const target = platformAsset(platform, arch);
   let latest = null;
   for (const release of releases) {
     if (release.draft !== false || !releaseVersion.test(release.tag_name)) continue;
@@ -35,11 +42,36 @@ function selectRelease(releases, platform = process.platform, arch = process.arc
   return latest;
 }
 
-async function latestVersion({ timeout = 5000, signal } = {}) {
+async function latestVersion({ timeout = 5000, signal, request = fetch } = {}) {
   const deadline = AbortSignal.timeout(timeout);
-  const response = await fetch(releasesUrl, {
+  const options = {
     signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'wdb-scrcpy/' + version },
+    headers: { 'User-Agent': 'wdb-scrcpy/' + version }
+  };
+  // The main branch is switched only after the release files are published.
+  // Static content and release downloads avoid GitHub's shared-IP REST quota.
+  try {
+    const manifest = await request(channelUrl, { ...options, redirect: 'error' });
+    if (!manifest.ok) throw new Error('Version manifest unavailable.');
+    const candidate = (await manifest.json()).version;
+    if (typeof candidate !== 'string' || !releaseVersion.test('v' + candidate) || !candidate.split('.').every(part => Number.isSafeInteger(Number(part))))
+      throw new Error('No published version in the release channel.');
+    const sums = await request(downloadUrl + candidate + '/SHA256SUMS.txt', options);
+    if (!sums.ok) throw new Error('Release checksum unavailable.');
+    const asset = 'wdb-scrcpy-' + candidate + '-' + platformAsset();
+    const matches = (await sums.text()).split(/\r?\n/).filter(line => {
+      const fields = line.trim().split(/\s+/);
+      return fields.length === 2 && /^[a-fA-F0-9]{64}$/.test(fields[0]) && fields[1] === asset;
+    });
+    if (matches.length !== 1) throw new Error('No complete published release for this platform.');
+    return candidate;
+  } catch (error) {
+    if (options.signal.aborted) throw error;
+  }
+  // A draft or development commit on main must not advertise an incomplete
+  // release. Only consider published attachments when the channel is invalid.
+  const response = await request(releasesUrl, { ...options,
+    headers: { ...options.headers, Accept: 'application/vnd.github+json' },
     redirect: 'error'
   });
   if (!response.ok) throw new Error('GitHub release check failed (HTTP ' + response.status + ').');
