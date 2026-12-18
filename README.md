@@ -21,7 +21,7 @@
 
 ### 1. 一行安装客户端
 
-> **[v0.1.1 开发预览](https://github.com/robin8yeung/wdb-scrcpy/releases/tag/v0.1.1)** 修复了拖动 Windows 窗口时的双指针和持续积累的延迟。重新执行下方命令即可升级。被控端需要 Windows 10 2004 或更高版本。
+> **[v0.1.2 开发预览](https://github.com/robin8yeung/wdb-scrcpy/releases/tag/v0.1.2)** 支持版本更新提示和 `wdb-scrcpy upgrade`，修复 Windows 拦截输入时客户端持续无响应且无提示的问题。被控端需要 Windows 10 2004 或更高版本。
 
 发行包自带 **Node、原生窗口和动态库**，无需 npm、Homebrew、Visual Studio 或本地编译。安装到当前用户目录；发行包内置固定版本的 wdb fork 客户端，不依赖相邻源码目录；已有 `wdb` 命令保留，缺失时提供随包入口。普通用户无需单独安装 Node/npm。
 
@@ -35,6 +35,12 @@ curl -fsSL https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install
 
 ```powershell
 irm https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.ps1 | iex
+```
+
+已有 v0.1.1 或更早版本，首次升级请重新执行上方对应系统的一行安装命令。之后 CLI 启动时自动检查公开发行版并高亮提示新版本及升级命令：
+
+```sh
+wdb-scrcpy upgrade
 ```
 
 安装后新开终端。脚本检查 SHA-256，并执行离线原生解码自检；也可从 [Releases](https://github.com/robin8yeung/wdb-scrcpy/releases) 手动下载。[安装路径、离线安装与更新](docs/INSTALL.md)

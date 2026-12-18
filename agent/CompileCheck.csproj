@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="DesktopAgent.cs" />
+    <Compile Include="PointerProgress.cs" />
     <Compile Include="CursorMonitor.cs" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />

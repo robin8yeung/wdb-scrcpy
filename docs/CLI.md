@@ -7,9 +7,10 @@ wdb-scrcpy
 wdb-scrcpy -s <WDB-address-or-id>
 wdb-scrcpy -m 1920 --max-fps=30 -b 8M
 wdb-scrcpy -nf
+wdb-scrcpy upgrade
 ```
 
-已有一个 WDB 连接时无需参数。多个设备必须以 `-s/--serial` 选择；地址或设备 ID 传给wdb fork。连接、授权、设备管理使用 `wdb`。
+已有一个 WDB 连接时无需参数。多个设备必须以 `-s/--serial` 选择；地址或设备 ID 传给wdb fork。连接、授权、设备管理使用 `wdb`。`upgrade` 仅负责升级本工具，不连接被控端。
 
 | scrcpy 选项 | 默认 | 本工具的 Windows 映射 |
 | --- | --- | --- |

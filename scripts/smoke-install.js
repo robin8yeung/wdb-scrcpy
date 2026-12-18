@@ -38,5 +38,24 @@ try {
     const argumentsToCheck = ['hello "quoted" \\ path 中文', 'ends-with-backslash\\'];
     if (JSON.stringify(JSON.parse(run(launcher, argumentsToCheck))) !== JSON.stringify(argumentsToCheck)) throw new Error('Installed command changed argument quoting');
   } finally { fs.writeFileSync(installedCli, original); }
+  // Exercise the actual managed launcher during upgrade, including Windows
+  // keeping its own executable open. Emulate the available version response;
+  // the installer still validates and relocates the real release archive.
+  if (!online) {
+    const oldVersion = '0.0.0';
+    const oldRoot = path.join(installRoot, 'versions', oldVersion);
+    fs.renameSync(versionRoot, oldRoot);
+    fs.writeFileSync(path.join(installRoot, 'current'), oldVersion);
+    fs.writeFileSync(path.join(oldRoot, 'bin/wdb-scrcpy.js'), `
+      const api = require('../src/upgrade');
+      api.upgrade({
+        check: async () => ${JSON.stringify(require('../package.json').version)},
+        install: (version, installation) => api.installVersion(version, installation, { assetDirectory: ${JSON.stringify(path.join(root, 'dist'))} })
+      }).catch(error => { console.error(error.message); process.exitCode = 1; });
+    `);
+    run(launcher, ['upgrade']);
+    if (run(launcher, ['--version']) !== require('../package.json').version) throw new Error('Upgrade did not activate the new package');
+    if (!fs.existsSync(oldRoot)) throw new Error('Upgrade removed the previous package');
+  }
   console.log(JSON.stringify({ installed: true, repeatedInstall: true, spacesAndUnicodePaths: true, argumentQuoting: true, developerPathRemoved: true, doctor }));
 } finally { fs.rmSync(temporary, { recursive: true, force: true }); }

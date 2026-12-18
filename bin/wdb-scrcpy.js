@@ -3,9 +3,13 @@
 const { parseOptions } = require('../src/options');
 const { Session } = require('../src/session');
 const { NativeViewer, resolveNative } = require('../src/native-viewer');
+const { latestVersion, compareVersions, upgradeNotice, upgrade } = require('../src/upgrade');
 const HELP = `wdb-scrcpy — native Windows desktop over wdb
 
 Usage: wdb-scrcpy [options]
+       wdb-scrcpy upgrade
+
+  upgrade                  Check and install the latest published release
 
   -s, --serial <serial>     Select a WDB device by address or id
   -m, --max-size <value>    Limit video width and height (default: 0, unlimited)
@@ -29,6 +33,10 @@ Missing server files are deployed through WDB before the window opens.
 Close the independent native window or press Ctrl+C to stop.
 Supported options follow scrcpy v5.1; pending features: docs/PARITY.md.`;
 async function main(argv) {
+  if (argv[0] === 'upgrade') {
+    if (argv.length !== 1) throw new Error('Usage: wdb-scrcpy upgrade');
+    await upgrade(); return;
+  }
   const options = parseOptions(argv);
   if (options.help) { console.log(HELP); return; }
   if (options.version) { console.log(require('../package.json').version); return; }
@@ -61,6 +69,13 @@ async function main(argv) {
   let interrupted = false;
   const stop = () => { interrupted = true; viewer.endInput(); void session.close(); };
   process.once('SIGINT', stop); process.once('SIGTERM', stop);
+  const updateCheck = new AbortController();
+  if (levels[options.verbosity] <= levels.info) {
+    const current = require('../package.json').version;
+    void latestVersion({ signal: updateCheck.signal }).then(latest => {
+      if (!updateCheck.signal.aborted && compareVersions(latest, current) > 0) console.error(upgradeNotice(current, latest));
+    }).catch(() => {}); // An unavailable release service must not prevent desktop access.
+  }
   try {
     log('info', 'Preparing Windows desktop through wdb…');
     await session.prepare();
@@ -70,6 +85,7 @@ async function main(argv) {
   } catch (error) {
     if (!interrupted) throw error;
   } finally {
+    updateCheck.abort();
     await viewer.close(); await session.close();
     process.removeListener('SIGINT', stop); process.removeListener('SIGTERM', stop);
   }

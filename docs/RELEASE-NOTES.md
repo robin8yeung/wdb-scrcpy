@@ -1,11 +1,8 @@
-# v0.1.1 · Windows 光标与拖窗修复
+# v0.1.2 · 版本升级与输入故障检测
 
-- 控制窗口获焦且鼠标进入画面时，本地显示 Windows 光标。移出或失焦后恢复本机样式。Windows Graphics Capture 排除视频中的系统指针，实体屏幕仍显示光标。
-- 连续移动仅保留最新位置，点击和松开前先发送最终坐标。修复持续拖窗时输入越积越多的问题。偶发抖动仍可能出现。
-- 内置 [wdb fork 客户端](https://github.com/robin8yeung/wdb/releases/tag/v0.1.2-network.1)，支持自动部署 Windows 桌面端。首次连接仍需 Windows 端同意。
+- 启动远控时后台检查公开发行版；有新版时高亮版本号与 `wdb-scrcpy upgrade`。
+- `wdb-scrcpy upgrade` 下载平台对应的发行包，复用 SHA-256 校验和原生解码自检，保留旧版本目录。旧版用户需先重新执行一行安装命令。
+- Windows 输入持续无响应时检测实际物理坐标，报告 `INPUT_STALLED` 并关闭会话。输入可能受到其他远控软件、光标限制或桌面权限影响；正常结束占用输入的会话后重连。此版本不改变第三方软件的输入策略。
+- 保留 v0.1.1 的 Windows 本地光标和持续拖窗优化，以及固定的 wdb fork 依赖。
 
-支持 macOS 14+ 的 Apple Silicon 和 Intel 客户端，以及 Windows 10/11 x64 客户端。被控端需要 Windows 10 2004 或更高版本、已登录且解锁的桌面及 wdb 服务。
-
-请按[安装说明](https://github.com/robin8yeung/wdb-scrcpy/blob/v0.1.1/docs/INSTALL.md)安装或升级。已有唯一连接时运行 `wdb-scrcpy` 即可。
-
-本开发预览尚未提供音频、录制及双向剪贴板。详见[验证记录](https://github.com/robin8yeung/wdb-scrcpy/blob/v0.1.1/docs/ACCEPTANCE.md)。FFmpeg、SDL2 等依赖的源码和校验值随发行版提供。
+支持 macOS 14+（Apple Silicon / Intel）、Windows 10/11 x64 客户端和 Windows 10 2004+ 被控端。详见[安装说明](https://github.com/robin8yeung/wdb-scrcpy/blob/v0.1.2/docs/INSTALL.md)和[验收记录](https://github.com/robin8yeung/wdb-scrcpy/blob/v0.1.2/docs/ACCEPTANCE.md)。音频、录制及双向剪贴板仍待实现。

@@ -19,7 +19,10 @@ function run(exe, args) {
   return r.stdout;
 }
 const compiler = path.join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe');
-run(compiler, ['/nologo', '/optimize+', '/platform:x64', '/target:exe', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/win32icon:' + path.join(root, 'assets/icons/app.ico'), '/out:' + path.join(stage, 'WdbScrcpyAgent.exe'), path.join(root, 'agent/DesktopAgent.cs'), path.join(root, 'agent/AgentHost.cs'), path.join(root, 'agent/CursorMonitor.cs')]);
+run(compiler, ['/nologo', '/optimize+', '/platform:x64', '/target:exe', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/win32icon:' + path.join(root, 'assets/icons/app.ico'), '/out:' + path.join(stage, 'WdbScrcpyAgent.exe'), path.join(root, 'agent/DesktopAgent.cs'), path.join(root, 'agent/AgentHost.cs'), path.join(root, 'agent/CursorMonitor.cs'), path.join(root, 'agent/PointerProgress.cs')]);
+const pointerTest = path.join(root, '.runtime/pointer-progress-test.exe');
+run(compiler, ['/nologo', '/target:exe', '/r:System.Drawing.dll', '/out:' + pointerTest, path.join(root, 'agent/PointerProgress.cs'), path.join(root, 'tests/PointerProgressTest.cs')]);
+run(pointerTest, []);
 fs.copyFileSync(path.join(sdk, 'bin/ffmpeg.exe'), path.join(stage, 'ffmpeg.exe'));
 bundleWindows(path.join(stage, 'ffmpeg.exe'), sdk, stage);
 // MSVC supplies C++/WinRT from the Windows SDK; no SDK or compiler is needed
@@ -35,7 +38,7 @@ fs.copyFileSync(path.join(root, '.runtime/server-deps/ffmpeg-' + pins.serverFfmp
 fs.copyFileSync(path.join(root, '.runtime/server-deps/libvpl-' + pins.libvpl.version + '/LICENSE'), path.join(stage, 'Intel-VPL-LICENSE.txt'));
 fs.copyFileSync(path.join(root, '.runtime/server-deps/libvpl-' + pins.libvpl.version + '/third-party-programs.txt'), path.join(stage, 'Intel-VPL-third-party-programs.txt'));
 fs.copyFileSync(path.join(root, 'LICENSE'), path.join(stage, 'LICENSE'));
-const inputNames = ['agent/DesktopAgent.cs', 'agent/AgentHost.cs', 'agent/CursorMonitor.cs', 'native-server/main.cpp', 'native-server/CMakeLists.txt', 'scripts/build-server-deps.sh', 'scripts/package-server.js', 'packaging/dependencies.json', ...fs.readdirSync(path.join(root, 'packaging/patches')).sort().map(name => 'packaging/patches/' + name)];
+const inputNames = ['agent/DesktopAgent.cs', 'agent/AgentHost.cs', 'agent/CursorMonitor.cs', 'agent/PointerProgress.cs', 'native-server/main.cpp', 'native-server/CMakeLists.txt', 'scripts/build-server-deps.sh', 'scripts/package-server.js', 'packaging/dependencies.json', ...fs.readdirSync(path.join(root, 'packaging/patches')).sort().map(name => 'packaging/patches/' + name)];
 const source = { commit: run('git', ['rev-parse', 'HEAD']).trim(), inputs: Object.fromEntries(inputNames.map(name => [name, hash(path.join(root, name))])) };
 fs.writeFileSync(path.join(stage, 'BUILD-INFO.json'), JSON.stringify({ version, source, ffmpeg: pins.serverFfmpeg.version, vpl: pins.libvpl.version }, null, 2));
 const files = fs.readdirSync(stage).sort().map(name => ({ path: name, sha256: hash(path.join(stage, name)) }));

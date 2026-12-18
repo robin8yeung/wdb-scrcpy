@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-VERSION="${WDB_SCRCPY_VERSION:-0.1.1}"
+VERSION="${WDB_SCRCPY_VERSION:-0.1.2}"
 VERSION="${VERSION#v}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]] || { echo 'Invalid release version' >&2; exit 1; }
 [[ "$(uname -s)" = Darwin ]] || { echo 'This installer supports macOS. On Windows use install.ps1.' >&2; exit 1; }
@@ -64,6 +64,8 @@ else
   printf '%s\n' "$EXPECTED" > "$PAYLOAD/.archive-sha256"
   mv -- "$PAYLOAD" "$DEST"
 fi
+printf '%s\n' "$BIN_DIR" > "$INSTALL_ROOT/.command-dir.tmp"
+mv -- "$INSTALL_ROOT/.command-dir.tmp" "$INSTALL_ROOT/.command-dir"
 printf '%s\n' "$VERSION" > "$INSTALL_ROOT/current.tmp"
 mv -- "$INSTALL_ROOT/current.tmp" "$INSTALL_ROOT/current"
 cat > "$INSTALL_ROOT/bin/wdb-scrcpy.tmp" <<'LAUNCHER'

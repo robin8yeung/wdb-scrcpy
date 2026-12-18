@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$version = if ($env:WDB_SCRCPY_VERSION) { $env:WDB_SCRCPY_VERSION -replace '^v','' } else { '0.1.1' }
+$version = if ($env:WDB_SCRCPY_VERSION) { $env:WDB_SCRCPY_VERSION -replace '^v','' } else { '0.1.2' }
 if ($version -notmatch '^\d+\.\d+\.\d+(-[A-Za-z0-9.-]+)?$') { throw 'Invalid release version' }
 if (-not [Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { throw 'This release supports Windows x64. ARM64 is not packaged.' }
 $installRoot = if ($env:WDB_SCRCPY_HOME) { $env:WDB_SCRCPY_HOME } else { Join-Path $env:LOCALAPPDATA 'Programs\wdb-scrcpy' }
@@ -86,15 +86,22 @@ try {
     $launcher = Join-Path $binDirectory 'wdb-scrcpy.exe'
     $homeMarker = Join-Path $binDirectory '.wdb-scrcpy-home'
     if ((Test-Path -LiteralPath $launcher) -and -not (Test-Path -LiteralPath $homeMarker)) { throw 'Existing command is not managed by this installer' }
-    $temporaryLauncher = $launcher + '.tmp'
-    Copy-Item -LiteralPath (Join-Path $destination 'resources\windows-launcher.exe') -Destination $temporaryLauncher
-    Move-Item -LiteralPath $temporaryLauncher -Destination $launcher -Force
-    [IO.File]::WriteAllText($homeMarker,$installRoot,(New-Object Text.UTF8Encoding($false)))
+    if ($env:WDB_SCRCPY_UPGRADE -eq '1') {
+        # The active launcher is waiting on its child process. Its stable
+        # current-version dispatch already supports the new payload.
+        if (-not (Test-Path -LiteralPath $launcher -PathType Leaf) -or -not (Test-Path -LiteralPath $homeMarker) -or (Get-Content -LiteralPath $homeMarker -Raw).Trim() -ne $installRoot) { throw 'Managed upgrade launcher is missing or belongs to a different installation' }
+    } else {
+        $temporaryLauncher = $launcher + '.tmp'
+        Copy-Item -LiteralPath (Join-Path $destination 'resources\windows-launcher.exe') -Destination $temporaryLauncher
+        Move-Item -LiteralPath $temporaryLauncher -Destination $launcher -Force
+        [IO.File]::WriteAllText($homeMarker,$installRoot,(New-Object Text.UTF8Encoding($false)))
+    }
     $existingWdb = @(Get-Command wdb,wdb.exe,wdb.cmd,wdb.ps1 -ErrorAction SilentlyContinue)
     $existingWdbFiles = @('wdb','wdb.exe','wdb.cmd','wdb.ps1' | Where-Object { Test-Path -LiteralPath (Join-Path $binDirectory $_) })
     if ($existingWdb.Count -eq 0 -and $existingWdbFiles.Count -eq 0) {
         Copy-Item -LiteralPath (Join-Path $destination 'resources\windows-launcher.exe') -Destination (Join-Path $binDirectory 'wdb.exe')
     }
+    [IO.File]::WriteAllText((Join-Path $installRoot '.command-dir'),$binDirectory,(New-Object Text.UTF8Encoding($false)))
     $current = Join-Path $installRoot 'current'
     [IO.File]::WriteAllText(($current + '.tmp'),$version,(New-Object Text.UTF8Encoding($false)))
     Move-Item -LiteralPath ($current + '.tmp') -Destination $current -Force

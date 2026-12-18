@@ -28,8 +28,14 @@ namespace WdbScrcpy {
         static long EncodedFrames;
         [DllImport("kernel32.dll")] static extern uint SetErrorMode(uint mode);
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
-        [DllImport("user32.dll")] static extern bool SetPhysicalCursorPos(int x, int y);
+        [DllImport("user32.dll")] static extern bool GetPhysicalCursorPos(out System.Drawing.Point point);
+        static readonly PointerProgress Pointer = new PointerProgress();
         [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+        static bool PhysicalCursor(out System.Drawing.Point point) {
+            var previous=SetThreadDpiAwarenessContext(new IntPtr(-4));
+            try { return GetPhysicalCursorPos(out point); }
+            finally { if(previous!=IntPtr.Zero) SetThreadDpiAwarenessContext(previous); }
+        }
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int left,top,right,bottom; }
         delegate bool MonitorCallback(IntPtr monitor, IntPtr dc, ref RECT rectangle, IntPtr data);
         [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr dc,IntPtr clip,MonitorCallback callback,IntPtr data);
@@ -103,7 +109,8 @@ namespace WdbScrcpy {
             return new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(ReadExact((int)length-1)));
         }
         static void Inject(INPUT input) {
-            if (SendInput(1, new INPUT[] { input }, Marshal.SizeOf(typeof(INPUT))) != 1) throw new InvalidOperationException("INPUT_REJECTED: UIPI or desktop boundary");
+            if (SendInput(1, new INPUT[] { input }, Marshal.SizeOf(typeof(INPUT))) != 1)
+                throw new InvalidOperationException("INPUT_REJECTED: Windows rejected input. Check desktop permissions and other remote-control sessions.");
         }
         static bool Extended(ushort vk) { return (vk >= 0x21 && vk <= 0x2e) || vk == 0xa3 || vk == 0xa5 || vk == 0x5b || vk == 0x5c; }
         static void Key(ushort vk, bool down) {
@@ -127,12 +134,18 @@ namespace WdbScrcpy {
             ushort key; if (!map.TryGetValue(code, out key)) throw new InvalidDataException("Unsupported key"); return key;
         }
         static void Release() {
+            Pointer.Reset();
             foreach (ushort key in Keys) { try { Key(key, false); } catch {} } Keys.Clear();
             foreach (int button in Buttons) { try { Button(button, false); } catch {} } Buttons.Clear();
         }
         static void Control(Dictionary<string, object> msg) {
             string type = (string)msg["type"];
-            if (type == "ping") { Interlocked.Exchange(ref LastPing, Stopwatch.GetTimestamp()); return; }
+            if (type == "ping") {
+                Interlocked.Exchange(ref LastPing, Stopwatch.GetTimestamp());
+                System.Drawing.Point actual;
+                if (!ReadOnly && PhysicalCursor(out actual)) Pointer.Observe(actual,Stopwatch.GetTimestamp());
+                return;
+            }
             if (type == "stop") { Running=false; return; }
             if (type == "release") { Release(); return; }
             if (ReadOnly) throw new InvalidOperationException("CONTROL_DISABLED");
@@ -144,6 +157,8 @@ namespace WdbScrcpy {
                 if (Double.IsNaN(x) || Double.IsNaN(y) || x<0 || x>1 || y<0 || y>1) throw new InvalidDataException("Invalid position");
                 System.Drawing.Rectangle desktop=monitors[0];for(int i=1;i<monitors.Length;i++)desktop=System.Drawing.Rectangle.Union(desktop,monitors[i]);
                 int px=Bounds.X+(int)Math.Round(x*(Bounds.Width-1)),py=Bounds.Y+(int)Math.Round(y*(Bounds.Height-1));
+                System.Drawing.Point actual;
+                if (PhysicalCursor(out actual)) Pointer.Request(new System.Drawing.Point(px,py),actual,Stopwatch.GetTimestamp());
                 // Absolute virtual-desktop input generates normal Windows mouse
                 // movement/hover events without DPI-virtualized cursor APIs.
                 Inject(new INPUT { type=0, data=new UNION { mouse=new MOUSE { x=(int)Math.Round((px-desktop.X)*65535.0/Math.Max(1,desktop.Width-1)), y=(int)Math.Round((py-desktop.Y)*65535.0/Math.Max(1,desktop.Height-1)), flags=0xc001 } } });

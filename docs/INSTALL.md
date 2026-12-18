@@ -8,7 +8,7 @@
 
 ## 一行安装
 
-> **v0.1.1 开发预览**。客户端支持范围与当前功能边界见 [README](../README.md) 和[验收记录](ACCEPTANCE.md)。
+> **v0.1.2 开发预览**。客户端支持范围与当前功能边界见 [README](../README.md) 和[验收记录](ACCEPTANCE.md)。
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.sh | bash
@@ -31,6 +31,16 @@ irm https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.ps1 | 
 
 会添加当前用户 PATH；新开终端生效。已有 `wdb` 命令不覆盖；缺失时用随包 Node 提供固定版本的 fork CLI 入口，无需另装 Node/npm。不会修改执行策略或安全软件。重复安装相同哈希版本可重复执行，哈希不同的同名版本不会覆盖。
 
+## 检查更新和升级
+
+从 v0.1.2 起，启动远控会后台检查 GitHub 公开发行版，发现平台适用的新版时打印版本号及高亮升级命令。网络超时或 GitHub 不可用时正常启动远控窗口。
+
+```sh
+wdb-scrcpy upgrade
+```
+
+升级命令使用当前安装位置，下载最新可用的公开版本，校验 SHA-256、版本和原生运行时，再切换入口。可直接重复执行。旧版 v0.1.0/v0.1.1 尚无该命令，请先用上面的一行安装命令升级一次。
+
 ## 固定版本、路径与离线安装
 
 可设置 `WDB_SCRCPY_VERSION`、`WDB_SCRCPY_HOME`、`WDB_SCRCPY_BIN_DIR`。`WDB_SCRCPY_MODIFY_PATH=0` 禁止修改 PATH。macOS 可用 `WDB_SCRCPY_PROFILE` 指定 shell 配置文件。
@@ -51,7 +61,7 @@ Get-Content .\install.ps1 -Raw | Invoke-Expression
 <a id="wdb-fork"></a>
 ## wdb fork 环境
 
-v0.1.1 发行包自带 `robin8yeung/wdb` 客户端。环境缺失时的独立客户端安装（macOS Terminal / Windows PowerShell，需 Node.js ≥22、npm）：
+v0.1.2 发行包自带 `robin8yeung/wdb` 客户端。环境缺失时的独立客户端安装（macOS Terminal / Windows PowerShell，需 Node.js ≥22、npm）：
 
 ```sh
 npm install --global https://github.com/robin8yeung/wdb/releases/download/v0.1.2-network.1/windows-debug-bridge-0.1.2.tgz
@@ -76,6 +86,8 @@ wdb-scrcpy
 ```
 
 本地用wdb fork CLI 建立连接后，wdb-scrcpy 自动检查、推送并部署随包的 Windows 桌面端。日志显示每一阶段；缓存目录为 `%LOCALAPPDATA%\wdb-scrcpy\server\<version>-<digest>`，每次复用均校验关键文件。
+
+若鼠标移动后 Windows 实际光标持续静止，客户端会报告 `INPUT_STALLED` 并结束会话。检查其他远控软件是否占用了输入或应用是否限制光标；正常结束其控制会话后重新连接。若是 UU 遗留状态，重新连接 UU 并完成实际操作后正常断开曾恢复此设备输入。其内部拦截机制尚未确认。
 
 连接授权、临时许可、证书变化均按wdb fork 处理。出现审批弹窗需要 Windows 操作者同意；证书变化不自动接受。目标锁屏/UAC/UIPI限制不通过 SYSTEM 回退绕过。
 

@@ -84,7 +84,7 @@ async function main() {
   const name = `wdb-scrcpy-${version}-${key}`, stage = path.join(stageParent, name);
   fs.mkdirSync(stage);
   try {
-    for (const item of ['bin', 'src', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'packaging/dependencies.json', 'resources/wdb']) copy(path.join(root, item), path.join(stage, item));
+    for (const item of ['bin', 'src', 'install.sh', 'install.ps1', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'packaging/dependencies.json', 'resources/wdb']) copy(path.join(root, item), path.join(stage, item));
     fs.rmSync(path.join(stage, 'agent/CompileCheck.csproj'), { force: true });
     fs.rmSync(path.join(stage, 'agent/obj'), { force: true, recursive: true });
     fs.rmSync(path.join(stage, 'agent/bin'), { force: true, recursive: true });
