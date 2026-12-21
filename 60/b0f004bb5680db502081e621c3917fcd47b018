@@ -1,0 +1,73 @@
+docs/INSTALL.md
+  6bf0e75a9afbb9eb 11,64,92-93
+src/options.js
+  6bf0e75a9afbb9eb 7,15,37-38
+docs/PARITY.md
+  6bf0e75a9afbb9eb 21-22
+package.json
+  6bf0e75a9afbb9eb 3
+README.md
+  6bf0e75a9afbb9eb 24,75
+docs/ACCEPTANCE.md
+  6bf0e75a9afbb9eb 149-164
+tests/WinRtInputFixture.cs
+  6bf0e75a9afbb9eb 7,23,67,73
+agent/DesktopAgent.cs
+  6bf0e75a9afbb9eb 26,29,71,102-104,111,128-130,132,134,136,138,181,183,191-192,203,231,254,273-274
+src/session.js
+  6bf0e75a9afbb9eb 69-70,74,84-86,90,125,127-128
+install.ps1
+  6bf0e75a9afbb9eb 2
+tests/lifecycle.test.js
+  6bf0e75a9afbb9eb 74,77,95
+install.sh
+  6bf0e75a9afbb9eb 3
+docs/CLI.md
+  6bf0e75a9afbb9eb 9-10,25-26,38
+docs/ARCHITECTURE.md
+  6bf0e75a9afbb9eb 13,77
+agent/AgentHost.cs
+  6bf0e75a9afbb9eb 8,14-18,25
+docs/RELEASE-NOTES.md
+  6bf0e75a9afbb9eb 1,3-6,8
+agent/WinRtInput.cs
+  6bf0e75a9afbb9eb 1-98
+scripts/package-server.js
+  6bf0e75a9afbb9eb 34,53
+tests/protocol.test.js
+  6bf0e75a9afbb9eb 30,34,40-49
+agent/CompileCheck.csproj
+  6bf0e75a9afbb9eb 13-14
+bin/wdb-scrcpy.js
+  6bf0e75a9afbb9eb 20-21
+agent/ElevatedInput.cs
+  6bf0e75a9afbb9eb 1-147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.9.7",
+  "base_commit_sha": "60b0f004bb5680db502081e621c3917fcd47b018",
+  "prompts": {
+    "6bf0e75a9afbb9eb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a296bd-40cb-74f0-92d6-224d9c620246",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Yang.YueBin <yangyuebin@cvte.com>",
+      "messages": [],
+      "total_additions": 374,
+      "total_deletions": 122,
+      "accepted_lines": 381,
+      "overriden_lines": 0,
+      "messages_url": "https://gitai.cvte.com/cas/8f9f2154d6308c4bbf3a31632390a045a29d35a727caa3f447fa2ec91962752a",
+      "token_usage": {
+        "input_tokens": 704075,
+        "output_tokens": 210854,
+        "cache_read_tokens": 238520861,
+        "cache_creation_tokens": null,
+        "total_cost": null
+      }
+    }
+  }
+}
