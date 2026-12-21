@@ -1,0 +1,31 @@
+docs/ACCEPTANCE.md
+  6bf0e75a9afbb9eb 142-148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.9.7",
+  "base_commit_sha": "e5d323ce162e58075b339dfe726a4915e66a47b4",
+  "prompts": {
+    "6bf0e75a9afbb9eb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a296bd-40cb-74f0-92d6-224d9c620246",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Yang.YueBin <yangyuebin@cvte.com>",
+      "messages": [],
+      "total_additions": 7,
+      "total_deletions": 0,
+      "accepted_lines": 31,
+      "overriden_lines": 0,
+      "messages_url": "https://gitai.cvte.com/cas/d4156a8fc4308786571aded0134a227fe48b3649182639300b8c3aad043944bc",
+      "token_usage": {
+        "input_tokens": 480143,
+        "output_tokens": 122135,
+        "cache_read_tokens": 114942273,
+        "cache_creation_tokens": null,
+        "total_cost": null
+      }
+    }
+  }
+}
