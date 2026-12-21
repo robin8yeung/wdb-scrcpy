@@ -8,7 +8,7 @@
 
 ## 一行安装
 
-> **v0.1.5 开发预览**。客户端支持范围与当前功能边界见 [README](../README.md) 和[验收记录](ACCEPTANCE.md)。
+> **v0.1.6 开发预览**。客户端支持范围与当前功能边界见 [README](../README.md) 和[验收记录](ACCEPTANCE.md)。
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/robin8yeung/wdb-scrcpy/main/install.sh | bash
@@ -61,7 +61,7 @@ Get-Content .\install.ps1 -Raw | Invoke-Expression
 <a id="wdb-fork"></a>
 ## wdb fork 环境
 
-v0.1.5 发行包自带 `robin8yeung/wdb` 客户端。环境缺失时的独立客户端安装（macOS Terminal / Windows PowerShell，需 Node.js ≥22、npm）：
+v0.1.6 发行包自带 `robin8yeung/wdb` 客户端。环境缺失时的独立客户端安装（macOS Terminal / Windows PowerShell，需 Node.js ≥22、npm）：
 
 ```sh
 npm install --global https://github.com/robin8yeung/wdb/releases/download/v0.1.2-network.1/windows-debug-bridge-0.1.2.tgz
@@ -88,6 +88,8 @@ wdb-scrcpy
 本地用wdb fork CLI 建立连接后，wdb-scrcpy 自动检查、推送并部署随包的 Windows 桌面端。日志显示每一阶段；缓存目录为 `%LOCALAPPDATA%\wdb-scrcpy\server\<version>-<digest>`，每次复用均校验关键文件。
 
 控制模式使用 Windows WinRT InputInjector，无需安装额外驱动；`--no-control` 仅观看。若系统无法创建输入对象，客户端会报告 `INPUT_UNAVAILABLE`。若鼠标移动后 Windows 实际光标持续静止，客户端会报告 `INPUT_STALLED` 并结束会话。检查当前交互桌面、光标限制与其他远控会话后重新连接。
+
+v0.1.6 控制模式默认启用 `--elevated-control`，启动时在 Windows 上确认 UAC。使用 `--no-elevated-control` 选择普通权限控制，`--no-control` 启动只读模式时无需 UAC。视频采集及 WDB 会话以登录用户的普通权限运行，管理员辅助进程只在该会话内处理输入。UAC、锁屏及安全桌面遵循已有保护和访问限制。
 
 连接授权、临时许可、证书变化均按wdb fork 处理。出现审批弹窗需要 Windows 操作者同意；证书变化不自动接受。目标锁屏/UAC/UIPI限制不通过 SYSTEM 回退绕过。
 

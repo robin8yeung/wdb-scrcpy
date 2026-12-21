@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-VERSION="${WDB_SCRCPY_VERSION:-0.1.5}"
+VERSION="${WDB_SCRCPY_VERSION:-0.1.6}"
 VERSION="${VERSION#v}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]] || { echo 'Invalid release version' >&2; exit 1; }
 [[ "$(uname -s)" = Darwin ]] || { echo 'This installer supports macOS. On Windows use install.ps1.' >&2; exit 1; }

@@ -21,7 +21,7 @@
 
 ### 1. 一行安装客户端
 
-> **[v0.1.5 开发预览](https://github.com/robin8yeung/wdb-scrcpy/releases/tag/v0.1.5)** 使用 Windows WinRT InputInjector 改善远程键鼠输入，正常断开时等待 Windows 完成输入释放。被控端需要 Windows 10 2004 或更高版本，无需额外安装输入驱动。
+> **[v0.1.6 开发预览](https://github.com/robin8yeung/wdb-scrcpy/releases/tag/v0.1.6)** 控制模式默认启用经 Windows UAC 授权的独立管理员输入辅助进程，可操作高权限应用和安装向导。被控端需要 Windows 10 2004 或更高版本，无需额外安装输入驱动。
 
 发行包自带 **Node、原生窗口和动态库**，无需 npm、Homebrew、Visual Studio 或本地编译。安装到当前用户目录；发行包内置固定版本的 wdb fork 客户端，不依赖相邻源码目录；已有 `wdb` 命令保留，缺失时提供随包入口。普通用户无需单独安装 Node/npm。
 
@@ -71,6 +71,8 @@ wdb-scrcpy
 ```
 
 首次 wdb 连接在 Windows 弹窗中同意。已有唯一连接时，直接运行 **`wdb-scrcpy`**。CLI 检查远端版本与文件校验值；缺失或不兼容时，打印推送、校验和部署日志，随后打开可控制的原生窗口。兼容版本自动复用。
+
+控制模式默认使用 `--elevated-control`。在 Windows 本机确认 UAC 授权后打开原生窗口；需要普通权限控制时使用 `wdb-scrcpy --no-elevated-control`，仅观看时使用 `-n`。
 
 ![安装、连接与启动的三步示意](docs/assets/quick-start.svg)
 

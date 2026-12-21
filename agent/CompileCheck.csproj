@@ -10,6 +10,8 @@
     <Compile Include="DesktopAgent.cs" />
     <Compile Include="PointerProgress.cs" />
     <Compile Include="CursorMonitor.cs" />
+    <Compile Include="WinRtInput.cs" />
+    <Compile Include="ElevatedInput.cs" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Web.Extensions" />

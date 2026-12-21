@@ -4,7 +4,7 @@
 function parseOptions(argv) {
   const options = { fps: 0, bitrate: 8000000, maxSize: 0, monitor: 0, verbosity: 'info' };
   const values = { '-s': 'device', '--serial': 'device', '-b': 'bitrate', '--video-bit-rate': 'bitrate', '-m': 'maxSize', '--max-size': 'maxSize', '--max-fps': 'fps', '--display-id': 'monitor', '-V': 'verbosity', '--verbosity': 'verbosity', '--window-title': 'windowTitle', '--window-width': 'windowWidth', '--window-height': 'windowHeight' };
-  const booleans = { '-h': 'help', '--help': 'help', '-v': 'version', '--version': 'version', '-n': 'noControl', '--no-control': 'noControl', '-f': 'fullscreen', '--fullscreen': 'fullscreen', '--always-on-top': 'alwaysOnTop', '--window-borderless': 'borderless', '--print-fps': 'printFps' };
+  const booleans = { '-h': 'help', '--help': 'help', '-v': 'version', '--version': 'version', '-n': 'noControl', '--no-control': 'noControl', '--elevated-control': 'elevatedControl', '--no-elevated-control': 'elevatedControl', '-f': 'fullscreen', '--fullscreen': 'fullscreen', '--always-on-top': 'alwaysOnTop', '--window-borderless': 'borderless', '--print-fps': 'printFps' };
   for (let i = 0; i < argv.length; i++) {
     let arg = argv[i], attached;
     if (arg.startsWith('--') && arg.includes('=')) { const at = arg.indexOf('='); attached = arg.slice(at + 1); arg = arg.slice(0, at); }
@@ -12,7 +12,7 @@ function parseOptions(argv) {
       if (values[arg.slice(0, 2)]) { attached = arg.slice(2); arg = arg.slice(0, 2); }
       else if ([...arg.slice(1)].every(letter => booleans['-' + letter])) { for (const letter of arg.slice(1)) options[booleans['-' + letter]] = true; continue; }
     }
-    if (booleans[arg]) { if (attached !== undefined) throw new Error(`Option ${arg} does not take a value`); options[booleans[arg]] = true; continue; }
+    if (booleans[arg]) { if (attached !== undefined) throw new Error(`Option ${arg} does not take a value`); options[booleans[arg]] = arg !== '--no-elevated-control'; continue; }
     const key = values[arg];
     if (!key) throw new Error(`Unsupported option: ${arg}. See docs/PARITY.md for implementation status. Connect and manage devices with wdb.`);
     const value = attached === undefined ? argv[++i] : attached;
@@ -34,6 +34,8 @@ function parseOptions(argv) {
   options.fps = Number(options.fps);
   if (!Number.isFinite(options.fps) || options.fps < 0) throw new Error('Invalid max fps');
   if (!['verbose', 'debug', 'info', 'warn', 'error'].includes(options.verbosity)) throw new Error('Invalid verbosity: use verbose, debug, info, warn or error');
+  if (options.noControl && options.elevatedControl) throw new Error('--elevated-control cannot be combined with --no-control');
+  if (options.elevatedControl === undefined) options.elevatedControl = !options.noControl;
   if (process.env.WDB_CONFIG) options.config = process.env.WDB_CONFIG;
   return options;
 }

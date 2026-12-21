@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
@@ -19,6 +20,7 @@ sealed class WinRtInputFixture : Form {
     readonly ListBox wheel=new ListBox();
     readonly Label label=new Label();
     readonly Timer observer=new Timer();
+    readonly Stopwatch lifetime=Stopwatch.StartNew();
     bool dragging;
     Point dragStart;
     Point lastDrag;
@@ -62,13 +64,13 @@ sealed class WinRtInputFixture : Form {
         wheel.MouseWheel+=(s,e)=>{wheelDelta+=e.Delta;Record("wheel",e.Delta);};
         Shown+=(s,e)=>{Activate();initialLocation=Location;wheelStart=wheel.TopIndex;shown=true;Save();};
         LocationChanged+=(s,e)=>{if(shown){windowMoves++;Record("windowMove",PointValue(Location));}};
-        observer.Interval=200;observer.Tick+=(s,e)=>Save();observer.Start();
+        observer.Interval=200;observer.Tick+=(s,e)=>{if(File.Exists(path+".close")||lifetime.ElapsedMilliseconds>600000)Close();else Save();};observer.Start();
         FormClosed+=(s,e)=>{observer.Stop();observer.Dispose();};
     }
     void Record(string name,object value) { if(events.Count<2048)events.Add(new { name=name,value=value }); }
     void Save() {
         if(!shown)return;
-        var state=new { pid=Process.GetCurrentProcess().Id, foreground=Form.ActiveForm==this,
+        var state=new { pid=Process.GetCurrentProcess().Id, administrator=new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator), foreground=Form.ActiveForm==this,
             title=Text, window=new { x=Left,y=Top,width=Width,height=Height }, clickRegion=ScreenRegion(click), textRegion=ScreenRegion(text), dragRegion=ScreenRegion(drag), wheelRegion=ScreenRegion(wheel),
             clicks=clicks,rightClicks=rightClicks,middleClicks=middleClicks,mouseUps=mouseUps,keyDowns=keyDowns,keyUps=keyUps,text=text.Text,
             dragMoves=dragMoves,dragging=dragging,captured=drag.Capture,dragStart=PointValue(dragStart),dragEnd=PointValue(lastDrag),wheelDelta=wheelDelta,wheelStart=wheelStart,wheelTop=wheel.TopIndex,

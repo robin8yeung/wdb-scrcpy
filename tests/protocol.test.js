@@ -27,14 +27,25 @@ test('control validation rejects malformed input and arbitrary command fields', 
   assert.deepEqual(validateControl({ type: 'pointer', x: 0, y: 1 }), { type: 'pointer', x: 0, y: 1 });
 });
 test('scrcpy option names, aliases, defaults and unit suffixes are preserved', () => {
-  assert.deepEqual(parseOptions([]), { fps: 0, bitrate: 8000000, maxSize: 0, monitor: 0, verbosity: 'info' });
+  assert.deepEqual(parseOptions([]), { fps: 0, bitrate: 8000000, maxSize: 0, monitor: 0, verbosity: 'info', elevatedControl: true });
   const options = parseOptions(['-s', 'windows:18766', '-m1920', '--max-fps=29.97', '-b8M', '-nf', '--display-id=2', '--window-width=0']);
   assert.equal(options.device, 'windows:18766'); assert.equal(options.bitrate, 8000000); assert.equal(options.maxSize, 1920);
   assert.equal(options.fps, 29.97); assert.equal(options.monitor, 2); assert.equal(options.noControl, true); assert.equal(options.fullscreen, true); assert.equal(options.windowWidth, 0);
+  assert.equal(options.elevatedControl, false);
   assert.equal(parseOptions(['-b', '8000K']).bitrate, 8000000);
 });
 test('unsupported features and invented public options fail explicitly', () => {
   for (const args of [['devices'], ['connect', 'host'], ['--device', 'host'], ['--config', 'a'], ['--fps', '30'], ['--monitor', '0'], ['--remote-ffmpeg', 'x'], ['--ffmpeg-binary', 'x'], ['--native-binary', 'x'], ['--doctor'], ['--licenses'], ['--audio'], ['--max-fps', 'NaN'], ['--display-id', '-1'], ['--max-size'], ['--serial', '--no-control'], ['--video-bit-rate', '8MB'], ['--verbosity', 'silent'], ['--fullscreen=yes']]) assert.throws(() => parseOptions(args));
+});
+test('administrator input defaults on for control, with explicit ordinary and view-only modes', () => {
+  assert.equal(parseOptions(['--elevated-control']).elevatedControl, true);
+  assert.equal(parseOptions([]).elevatedControl, true);
+  assert.equal(parseOptions(['--no-elevated-control']).elevatedControl, false);
+  assert.equal(parseOptions(['--no-elevated-control', '--elevated-control']).elevatedControl, true);
+  assert.equal(parseOptions(['--elevated-control', '--no-elevated-control']).elevatedControl, false);
+  assert.equal(parseOptions(['--no-control']).elevatedControl, false);
+  assert.equal(parseOptions(['--no-control','--no-elevated-control']).elevatedControl, false);
+  assert.throws(() => parseOptions(['--elevated-control', '-n']), /cannot be combined/);
 });
 
 test('cursor packets preserve pixels/hotspots and reject unbounded or inconsistent bitmaps', () => {

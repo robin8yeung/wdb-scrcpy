@@ -31,7 +31,7 @@ if (!winrtReferences.every(file => fs.existsSync(file))) {
   if (!metadata) throw new Error('Windows SDK WinRT metadata is missing');
   winrtReferences = [metadata];
 }
-run(compiler, ['/nologo', '/optimize+', '/platform:x64', '/target:exe', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Runtime.dll', '/r:System.Runtime.WindowsRuntime.dll', ...winrtReferences.map(file => '/r:' + file), '/win32icon:' + path.join(root, 'assets/icons/app.ico'), '/out:' + path.join(stage, 'WdbScrcpyAgent.exe'), path.join(root, 'agent/DesktopAgent.cs'), path.join(root, 'agent/AgentHost.cs'), path.join(root, 'agent/CursorMonitor.cs'), path.join(root, 'agent/PointerProgress.cs')]);
+run(compiler, ['/nologo', '/optimize+', '/platform:x64', '/target:exe', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Runtime.dll', '/r:System.Runtime.WindowsRuntime.dll', ...winrtReferences.map(file => '/r:' + file), '/win32icon:' + path.join(root, 'assets/icons/app.ico'), '/out:' + path.join(stage, 'WdbScrcpyAgent.exe'), ...['DesktopAgent.cs', 'AgentHost.cs', 'CursorMonitor.cs', 'PointerProgress.cs', 'WinRtInput.cs', 'ElevatedInput.cs'].map(name => path.join(root, 'agent', name))]);
 const pointerTest = path.join(root, '.runtime/pointer-progress-test.exe');
 run(compiler, ['/nologo', '/target:exe', '/r:System.Drawing.dll', '/out:' + pointerTest, path.join(root, 'agent/PointerProgress.cs'), path.join(root, 'tests/PointerProgressTest.cs')]);
 run(pointerTest, []);
@@ -50,7 +50,7 @@ fs.copyFileSync(path.join(root, '.runtime/server-deps/ffmpeg-' + pins.serverFfmp
 fs.copyFileSync(path.join(root, '.runtime/server-deps/libvpl-' + pins.libvpl.version + '/LICENSE'), path.join(stage, 'Intel-VPL-LICENSE.txt'));
 fs.copyFileSync(path.join(root, '.runtime/server-deps/libvpl-' + pins.libvpl.version + '/third-party-programs.txt'), path.join(stage, 'Intel-VPL-third-party-programs.txt'));
 fs.copyFileSync(path.join(root, 'LICENSE'), path.join(stage, 'LICENSE'));
-const inputNames = ['agent/DesktopAgent.cs', 'agent/AgentHost.cs', 'agent/CursorMonitor.cs', 'agent/PointerProgress.cs', 'native-server/main.cpp', 'native-server/CMakeLists.txt', 'scripts/build-server-deps.sh', 'scripts/package-server.js', 'packaging/dependencies.json', ...fs.readdirSync(path.join(root, 'packaging/patches')).sort().map(name => 'packaging/patches/' + name)];
+const inputNames = ['agent/DesktopAgent.cs', 'agent/AgentHost.cs', 'agent/CursorMonitor.cs', 'agent/PointerProgress.cs', 'agent/WinRtInput.cs', 'agent/ElevatedInput.cs', 'native-server/main.cpp', 'native-server/CMakeLists.txt', 'scripts/build-server-deps.sh', 'scripts/package-server.js', 'packaging/dependencies.json', ...fs.readdirSync(path.join(root, 'packaging/patches')).sort().map(name => 'packaging/patches/' + name)];
 const source = { commit: run('git', ['rev-parse', 'HEAD']).trim(), inputs: Object.fromEntries(inputNames.map(name => [name, hash(path.join(root, name))])) };
 fs.writeFileSync(path.join(stage, 'BUILD-INFO.json'), JSON.stringify({ version, source, ffmpeg: pins.serverFfmpeg.version, vpl: pins.libvpl.version }, null, 2));
 const files = fs.readdirSync(stage).sort().map(name => ({ path: name, sha256: hash(path.join(stage, name)) }));

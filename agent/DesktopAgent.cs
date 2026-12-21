@@ -9,7 +9,6 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
-using Windows.UI.Input.Preview.Injection;
 using Timer = System.Threading.Timer;
 
 namespace WdbScrcpy {
@@ -17,8 +16,6 @@ namespace WdbScrcpy {
     public static class DesktopAgent {
         const int MaxFrame = 1024 * 1024;
         static readonly object WriteLock = new object();
-        static readonly HashSet<ushort> Keys = new HashSet<ushort>();
-        static readonly HashSet<int> Buttons = new HashSet<int>();
         static volatile bool Running;
         static long LastPing;
         static NetworkStream Stream;
@@ -26,10 +23,10 @@ namespace WdbScrcpy {
         static IntPtr EncoderJob;
         static System.Drawing.Rectangle Bounds;
         static bool ReadOnly;
-        static InputInjector Input;
+        static IInputBackend Input;
         static long EncodedFrames;
         [DllImport("kernel32.dll")] static extern uint SetErrorMode(uint mode);
-        [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+        [DllImport("user32.dll")] internal static extern bool SetProcessDPIAware();
         [DllImport("user32.dll")] static extern bool GetPhysicalCursorPos(out System.Drawing.Point point);
         static readonly PointerProgress Pointer = new PointerProgress();
         [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
@@ -50,7 +47,6 @@ namespace WdbScrcpy {
                 return monitors.ToArray();
             } finally { if(previous!=IntPtr.Zero) SetThreadDpiAwarenessContext(previous); }
         }
-        [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint mapType);
         [DllImport("user32.dll", SetLastError=true)] static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
         [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr desktop);
         [DllImport("user32.dll", SetLastError=true)] static extern bool GetUserObjectInformation(IntPtr obj, int index, StringBuilder info, int length, out int needed);
@@ -72,7 +68,7 @@ namespace WdbScrcpy {
             if (EncoderJob==IntPtr.Zero || !SetInformationJobObject(EncoderJob,9,ref limit,(uint)Marshal.SizeOf(typeof(JOBLIMIT))) || !AssignProcessToJobObject(EncoderJob,Encoder.Handle))
                 throw new InvalidOperationException("Cannot establish encoder process ownership");
         }
-        static void EnsureDesktop() {
+        internal static void EnsureDesktop() {
             IntPtr desktop = OpenInputDesktop(0, false, 1);
             if (desktop == IntPtr.Zero) throw new InvalidOperationException("DESKTOP_UNAVAILABLE: desktop is locked or inaccessible");
             try {
@@ -101,64 +97,18 @@ namespace WdbScrcpy {
             if (length < 1 || length > MaxFrame + 1 || h[4] != 3) throw new InvalidDataException("Invalid control frame");
             return new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(ReadExact((int)length-1)));
         }
-        static void OpenInput() {
-            try { Input=InputInjector.TryCreate(); }
-            catch (Exception error) { throw new InvalidOperationException("INPUT_UNAVAILABLE: Windows WinRT InputInjector could not be opened. " + error.Message, error); }
-            if (Input==null) throw new InvalidOperationException("INPUT_UNAVAILABLE: Windows WinRT InputInjector is unavailable on this desktop. Use --no-control to view the screen.");
-        }
-        static void Mouse(InjectedInputMouseOptions options, int x=0, int y=0, uint data=0) {
-            try {
-                Input.InjectMouseInput(new[] { new InjectedInputMouseInfo { MouseOptions=options, DeltaX=x, DeltaY=y, MouseData=data } });
-            } catch (Exception error) { throw new InvalidOperationException("INPUT_REJECTED: Windows WinRT mouse input failed. " + error.Message, error); }
-        }
-        static void Keyboard(params InjectedInputKeyboardInfo[] events) {
-            try { Input.InjectKeyboardInput(events); }
-            catch (Exception error) { throw new InvalidOperationException("INPUT_REJECTED: Windows WinRT keyboard input failed. " + error.Message, error); }
-        }
-        static bool Extended(ushort vk) { return (vk >= 0x21 && vk <= 0x2e) || vk == 0xa3 || vk == 0xa5 || vk == 0x5b || vk == 0x5c; }
-        static void Key(ushort vk, bool down) {
-            var options=down ? InjectedInputKeyOptions.None : InjectedInputKeyOptions.KeyUp;
-            if (Extended(vk)) options|=InjectedInputKeyOptions.ExtendedKey;
-            Keyboard(new InjectedInputKeyboardInfo { VirtualKey=vk, ScanCode=(ushort)(MapVirtualKey(vk,4)&0xff), KeyOptions=options });
-        }
-        static void Button(int button, bool down) {
-            InjectedInputMouseOptions[] downs = { InjectedInputMouseOptions.LeftDown, InjectedInputMouseOptions.MiddleDown, InjectedInputMouseOptions.RightDown, InjectedInputMouseOptions.XDown, InjectedInputMouseOptions.XDown };
-            InjectedInputMouseOptions[] ups = { InjectedInputMouseOptions.LeftUp, InjectedInputMouseOptions.MiddleUp, InjectedInputMouseOptions.RightUp, InjectedInputMouseOptions.XUp, InjectedInputMouseOptions.XUp };
-            Mouse(down ? downs[button] : ups[button], data:button < 3 ? 0u : (uint)(button-2));
-        }
-        static ushort VirtualKey(string code) {
-            if (code.Length == 4 && code.StartsWith("Key") && code[3] >= 'A' && code[3] <= 'Z') return code[3];
-            if (code.Length == 6 && code.StartsWith("Digit") && code[5] >= '0' && code[5] <= '9') return code[5];
-            int n; if (code.StartsWith("F") && Int32.TryParse(code.Substring(1), out n) && n >= 1 && n <= 24) return (ushort)(111+n);
-            var map = new Dictionary<string, ushort> {
-                {"Enter",13},{"Escape",27},{"Tab",9},{"Space",32},{"Backspace",8},{"Delete",46},{"Insert",45},
-                {"Home",36},{"End",35},{"PageUp",33},{"PageDown",34},{"ArrowLeft",37},{"ArrowUp",38},{"ArrowRight",39},{"ArrowDown",40},
-                {"ShiftLeft",160},{"ShiftRight",161},{"ControlLeft",162},{"ControlRight",163},{"AltLeft",164},{"AltRight",165},
-                {"MetaLeft",91},{"MetaRight",92},{"CapsLock",20},{"Minus",189},{"Equal",187},{"BracketLeft",219},{"BracketRight",221},
-                {"Backslash",220},{"Semicolon",186},{"Quote",222},{"Backquote",192},{"Comma",188},{"Period",190},{"Slash",191}
-            };
-            ushort key; if (!map.TryGetValue(code, out key)) throw new InvalidDataException("Unsupported key"); return key;
-        }
         static void Release() {
             Pointer.Reset();
-            if (Keys.Count==0 && Buttons.Count==0) return;
-            int keysReleased=0,buttonsReleased=0;
-            try {
-                EnsureDesktop();
-                foreach (ushort key in Keys) { try { Key(key, false); keysReleased++; } catch (Exception error) { Console.Error.WriteLine(error.Message); } }
-                foreach (int button in Buttons) { try { Button(button, false); buttonsReleased++; } catch (Exception error) { Console.Error.WriteLine(error.Message); } }
-            } catch (Exception error) { Console.Error.WriteLine(error.Message); }
-            finally {
-                try { Console.WriteLine("WDB_SCRCPY_INPUT_RELEASED keys=" + keysReleased + "/" + Keys.Count + " buttons=" + buttonsReleased + "/" + Buttons.Count); } catch {}
-                Keys.Clear(); Buttons.Clear();
-            }
+            if(Input==null)return;
+            try { string summary=Input.Execute(new InputCommand { type="release" });if(summary!=null)Console.WriteLine(summary); }
+            catch(Exception error){Console.Error.WriteLine(error.Message);}
         }
         static void Control(Dictionary<string, object> msg) {
             string type = (string)msg["type"];
             if (type == "ping") {
                 Interlocked.Exchange(ref LastPing, Stopwatch.GetTimestamp());
                 System.Drawing.Point actual;
-                if (!ReadOnly && PhysicalCursor(out actual)) Pointer.Observe(actual,Stopwatch.GetTimestamp());
+                if (!ReadOnly) { Input.Execute(new InputCommand { type="ping" }); if(PhysicalCursor(out actual))Pointer.Observe(actual,Stopwatch.GetTimestamp()); }
                 return;
             }
             if (type == "release") { Release(); return; }
@@ -175,24 +125,17 @@ namespace WdbScrcpy {
                 if (PhysicalCursor(out actual)) Pointer.Request(new System.Drawing.Point(px,py),actual,Stopwatch.GetTimestamp());
                 // Absolute virtual-desktop input generates normal Windows mouse
                 // movement/hover events without DPI-virtualized cursor APIs.
-                Mouse(InjectedInputMouseOptions.Move | InjectedInputMouseOptions.Absolute | InjectedInputMouseOptions.VirtualDesk,
-                    (int)Math.Round((px-desktop.X)*65535.0/Math.Max(1,desktop.Width-1)),
-                    (int)Math.Round((py-desktop.Y)*65535.0/Math.Max(1,desktop.Height-1)));
+                Input.Execute(new InputCommand { type="pointer",
+                    x=(int)Math.Round((px-desktop.X)*65535.0/Math.Max(1,desktop.Width-1)),
+                    y=(int)Math.Round((py-desktop.Y)*65535.0/Math.Max(1,desktop.Height-1)) });
             } else if (type == "button") {
-                int button=Convert.ToInt32(msg["button"]); if (button<0 || button>4) throw new InvalidDataException("Invalid button");
-                bool down=(bool)msg["down"]; if (down) Buttons.Add(button); Button(button,down); if (!down) Buttons.Remove(button);
+                Input.Execute(new InputCommand { type=type,button=Convert.ToInt32(msg["button"]),down=(bool)msg["down"] });
             } else if (type == "key") {
-                ushort vk=VirtualKey((string)msg["code"]); bool down=(bool)msg["down"];
-                if (down) Keys.Add(vk); Key(vk,down); if (!down) Keys.Remove(vk);
+                Input.Execute(new InputCommand { type=type,code=(string)msg["code"],down=(bool)msg["down"] });
             } else if (type == "wheel") {
-                int delta=Convert.ToInt32(msg["delta"]); if (Math.Abs((long)delta)>1200) throw new InvalidDataException("Invalid wheel");
-                Mouse(InjectedInputMouseOptions.Wheel, data:unchecked((uint)delta));
+                Input.Execute(new InputCommand { type=type,delta=Convert.ToInt32(msg["delta"]) });
             } else if (type == "text") {
-                string text=(string)msg["text"]; if (text.Length>16384 || text.IndexOf('\0')>=0) throw new InvalidDataException("Invalid text");
-                foreach(char ch in text) {
-                    Keyboard(new InjectedInputKeyboardInfo { ScanCode=ch, KeyOptions=InjectedInputKeyOptions.Unicode },
-                        new InjectedInputKeyboardInfo { ScanCode=ch, KeyOptions=InjectedInputKeyOptions.Unicode | InjectedInputKeyOptions.KeyUp });
-                }
+                Input.Execute(new InputCommand { type=type,text=(string)msg["text"] });
             } else throw new InvalidDataException("Unsupported control");
         }
         static bool ProbeEncoder(string ffmpeg,string args,out string diagnostics) {
@@ -235,8 +178,9 @@ namespace WdbScrcpy {
             return rate;
         }
         static int MonitorIndex;
-        public static void Run(int port, string token, string ffmpeg, int monitor, double fps, int bitrate, int maxSize, bool readOnly, string readyPath) {
+        public static void Run(int port, string token, string ffmpeg, int monitor, double fps, int bitrate, int maxSize, bool readOnly, bool elevatedControl, string readyPath) {
             if ((port!=0 && port<1024) || port<0 || port>65535 || token.Length!=64 || Double.IsNaN(fps) || Double.IsInfinity(fps) || fps<0 || fps>240 || bitrate<0 || maxSize<0 || maxSize>65535) throw new ArgumentException("Invalid configuration");
+            if(readOnly && elevatedControl)throw new ArgumentException("Elevated control and read-only are mutually exclusive");
             SetProcessDPIAware(); SetErrorMode(0x0002); EnsureDesktop();
             if(Process.GetCurrentProcess().SessionId==0) throw new InvalidOperationException("DESKTOP_UNAVAILABLE: Session 0 is not a user desktop");
             var screens=PhysicalMonitors();
@@ -244,6 +188,8 @@ namespace WdbScrcpy {
             MonitorIndex=monitor; Bounds=screens[monitor]; ReadOnly=readOnly;
             var listener=new TcpListener(IPAddress.Loopback,port); TcpClient client=null; Timer timer=null; Thread reader=null; CursorMonitor cursor=null;
             try {
+                // Obtain the explicit UAC authorization before declaring the server ready.
+                if(elevatedControl)Input=new ElevatedInput();
                 listener.Start(1);
                 File.WriteAllText(readyPath+".tmp",new JavaScriptSerializer().Serialize(new {port=((IPEndPoint)listener.LocalEndpoint).Port}));
                 File.Move(readyPath+".tmp",readyPath);
@@ -254,7 +200,7 @@ namespace WdbScrcpy {
                 client.NoDelay=true; client.SendTimeout=10000; client.ReceiveTimeout=10000; Stream=client.GetStream();
                 var auth=ReadMessage();
                 if ((string)auth["type"]!="auth" || (string)auth["token"]!=token || Convert.ToInt32(auth["version"])!=1) throw new InvalidDataException("Authentication failed");
-                if (!readOnly) { EnsureDesktop(); OpenInput(); }
+                if (!readOnly) { EnsureDesktop(); if(Input==null)Input=new WinRtInput();Input.Execute(new InputCommand { type="ping" }); }
                 if (fps == 0) fps = DesktopRefreshRate(monitor); // No user cap; capture at the desktop refresh cadence.
                 if (bitrate == 0) bitrate = 8000000;
                 double scale=maxSize == 0 ? 1.0 : Math.Min(1.0,(double)maxSize/Math.Max(Bounds.Width,Bounds.Height));
@@ -282,7 +228,7 @@ namespace WdbScrcpy {
                     else if(!e.Data.Contains("=")) lock(WriteLock) { diagnostics=e.Data.Length>2048 ? e.Data.Substring(0,2048) : e.Data; }
                 };
                 Encoder.Start(); OwnEncoder(); Encoder.BeginErrorReadLine();
-                SendJson(1,new { version=1, codec="h264", container="nut", capture="windows-graphics-capture", scaling=scaler, encoder=backend, lowPower=Convert.ToBoolean(selected["lowPower"]), width=width,height=height,fps=fps,monitor=monitor, inputBackend=readOnly ? "none" : "winrt-input-injector",
+                SendJson(1,new { version=1, codec="h264", container="nut", capture="windows-graphics-capture", scaling=scaler, encoder=backend, lowPower=Convert.ToBoolean(selected["lowPower"]), width=width,height=height,fps=fps,monitor=monitor, inputBackend=readOnly ? "none" : elevatedControl ? "winrt-input-injector-elevated" : "winrt-input-injector",
                     bounds=new { x=Bounds.X,y=Bounds.Y,width=Bounds.Width,height=Bounds.Height },
                     capabilities=new { video=true, keyboard=!readOnly,mouse=!readOnly,text=!readOnly,cursor=!readOnly,audio=false,clipboard=false,touch=false,gamepad=false,virtualDisplay=false } });
                 Running=true; LastPing=Stopwatch.GetTimestamp(); long start=LastPing;
@@ -305,6 +251,7 @@ namespace WdbScrcpy {
                     } catch(Exception error) { if(Running) failure=error; }
                     finally {
                         Release();
+                        if(Input!=null)Input.Dispose();
                         if(failure!=null) try { SendJson(4,new { message=failure.Message }); } catch {}
                         Running=false; try { if(!Encoder.HasExited) Encoder.Kill(); } catch {}
                     }
@@ -323,7 +270,8 @@ namespace WdbScrcpy {
                 // Unblock the reader on encoder failure without closing the peer's
                 // connection before the reader releases its owned input.
                 if(client!=null) try { client.Client.Shutdown(SocketShutdown.Receive); } catch {}
-                if(reader!=null) reader.Join(5000); else Release();
+                if(reader!=null) { if(!reader.Join(5000)&&elevatedControl&&Input!=null){Input.Dispose();reader.Join(2000);} }
+                else { Release(); if(Input!=null)Input.Dispose(); }
                 if(client!=null) client.Close();
                 if(cursor!=null)cursor.Dispose();
                 if(Encoder!=null) { try { if(!Encoder.HasExited) Encoder.Kill(); Encoder.WaitForExit(5000); } catch {} Encoder.Dispose(); }

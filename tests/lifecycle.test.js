@@ -71,10 +71,10 @@ test('invalid remote deployment paths are never used for recursive cleanup', asy
   await assert.rejects(session.prepare(), /Invalid deployment directory/);
   assert.equal(calls.length, 2);
 });
-test('deployment waits on a separate readiness-file task and never assumes live helper stdout', async () => {
+for(const elevatedControl of [false,true]) test(`deployment waits on a separate readiness-file task${elevatedControl ? ' with UAC authorization' : ''}`, async () => {
   const calls = [], directory = 'C:\\Users\\Test\\AppData\\Local\\wdb-scrcpy\\0123456789abcdef0123456789abcdef';
   let closed = 0;
-  const session = new Session({ device: 'fixture', fps: 30, bitrate: 8000000, maxSize: 1920, monitor: 0 }, {
+  const session = new Session({ device: 'fixture', fps: 30, bitrate: 8000000, maxSize: 1920, monitor: 0, elevatedControl }, {
     async run(args) {
       calls.push(args);
       if (args[0] === 'info') return { streaming: { version: 1, tcpForward: true }, desktop: { available: true } };
@@ -92,6 +92,7 @@ test('deployment waits on a separate readiness-file task and never assumes live 
   await session.prepare();
   assert.equal(calls.filter(args => args[0] === 'push').length, 2);
   assert.ok(calls.some(args => args[0] === 'shell' && args[2].includes('Test-Path -LiteralPath') && args[2].includes('session.json.ready')));
+  assert.ok(calls.some(args => args[0] === 'task' && args[1] === 'wait' && args.includes(elevatedControl ? '170000' : '40000')));
   assert.equal(calls.some(args => args[0] === 'task' && args[1] === 'output'), false);
   await session.close(); assert.equal(closed, 1);
 });

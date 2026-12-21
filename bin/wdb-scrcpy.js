@@ -17,6 +17,8 @@ Usage: wdb-scrcpy [options]
   -b, --video-bit-rate <n>  Video bit rate in bits/s; K/M supported (default: 8M)
       --display-id <id>     Display to mirror (default: 0)
   -n, --no-control          View only
+      --elevated-control    Control administrator windows (default; approve Windows UAC)
+      --no-elevated-control Control using ordinary Windows user privileges
   -f, --fullscreen          Start in fullscreen
       --always-on-top       Keep the window on top
       --window-borderless   Disable window decorations

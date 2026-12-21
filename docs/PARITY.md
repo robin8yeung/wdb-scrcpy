@@ -18,8 +18,8 @@
 | 音频转发、播放、音频单独模式 | WASAPI loopback / 麦克风 | 待实现 |
 | 音频源、重复播放、编解码选择 | Opus/AAC/FLAC/PCM、声道/码率/缓冲 | 待实现；不模拟 Android 通话源 |
 | 视音频录制、无窗口录制、时限 | 本机 MP4/MKV/音频封装、时间戳同步 | 待实现 |
-| 键盘、快捷键、文本、只读 | WinRT InputInjector、Unicode、`--no-control` | Mac→Windows 实际编辑、导航、Ctrl+A、键盘断开释放已在 UU 活跃时验证；IME、布局、只读完整矩阵待验收 |
-| 鼠标移动、点击、拖拽、滚轮、侧键 | WinRT InputInjector、物理像素坐标 | Mac→Windows 左、中、右键、拖拽区域及窗口、正负滚轮、断开释放已在 UU 活跃时验证；侧键、混合 DPI、负坐标矩阵待验收 |
+| 键盘、快捷键、文本、只读 | 默认管理员 WinRT InputInjector、Unicode、`--no-control` | Mac→Windows 实际编辑、导航、Ctrl+A 已在高完整性窗口的 `--elevated-control` 开发候选验证；普通控制的键盘断开释放已在 UU 活跃时验证。IME、布局、只读完整矩阵待验收 |
+| 鼠标移动、点击、拖拽、滚轮、侧键 | 默认管理员 WinRT InputInjector、物理像素坐标 | Mac→Windows 左、中、右键、拖拽区域及窗口、正负滚轮、断开释放已在高完整性窗口的 `--elevated-control` 开发候选验证；侧键、混合 DPI、负坐标矩阵待验收 |
 | 相对鼠标、鼠标捕获、按键绑定 | 原始输入/Pointer Lock | 待实现 |
 | SDK/UHID/AOA 键鼠模式 | WinRT 输入注入、虚拟 HID 驱动、USB HID | 映射待定；WinRT 输入注入尚未提供独立虚拟 HID 设备 |
 | 手柄 | 本机手柄 → 远端虚拟手柄 | 待实现；需要独立驱动交付与授权 |

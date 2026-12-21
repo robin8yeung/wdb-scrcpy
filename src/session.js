@@ -66,11 +66,12 @@ class Session extends EventEmitter {
       this.localDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'wdb-scrcpy-'));
       this.checkOpen();
       const config = path.join(this.localDirectory, 'session.json');
-      const { monitor, fps, bitrate, maxSize, noControl } = this.options;
-      await fs.writeFile(config, JSON.stringify({ monitor, fps, bitrate, maxSize, noControl: !!noControl, port: this.remotePort, token: this.token }), { mode: 0o600 });
+      const { monitor, fps, bitrate, maxSize, noControl, elevatedControl } = this.options;
+      await fs.writeFile(config, JSON.stringify({ monitor, fps, bitrate, maxSize, noControl: !!noControl, elevatedControl: !!elevatedControl, port: this.remotePort, token: this.token }), { mode: 0o600 });
       await this.wdb.run(['push', config, this.remoteDirectory + '\\session.json']);
       this.checkOpen();
       this.emit('log', 'Starting Windows desktop server as the logged-in user…');
+      if (elevatedControl) this.emit('log', 'Approve the administrator input helper in the Windows UAC dialog before the viewer opens.');
       const start = `& ${psQuote(this.serverDirectory + '\\WdbScrcpyAgent.exe')} ${psQuote(this.remoteDirectory + '\\session.json')}; if($LASTEXITCODE -ne 0) { throw 'Desktop server exited with code ' + $LASTEXITCODE }`;
       const task = await this.wdb.run(['shell', '--script', start, '--detach', '--timeout', '3660000']);
       this.taskId = task.task?.id || task.id || task.taskId;
@@ -80,11 +81,13 @@ class Session extends EventEmitter {
       // Observe a per-session readiness file in one bounded remote task instead.
       const readyFile = psQuote(this.remoteDirectory + '\\session.json.ready');
       const errorFile = psQuote(this.remoteDirectory + '\\session.json.error');
-      const readyTask = await this.wdb.run(['shell', '--script', `$deadline=[DateTime]::UtcNow.AddSeconds(35); while(-not (Test-Path -LiteralPath ${readyFile})) { if([IO.File]::Exists(${errorFile})) { throw [IO.File]::ReadAllText(${errorFile}) }; if([DateTime]::UtcNow -gt $deadline) { throw 'Desktop agent startup timed out; inspect its task output' }; Start-Sleep -Milliseconds 200 }; Write-Output ([IO.File]::ReadAllText(${readyFile}))`, '--timeout', '40000', '--detach']);
+      const readySeconds = elevatedControl ? 165 : 35;
+      const readyTimeout = (readySeconds + 5) * 1000;
+      const readyTask = await this.wdb.run(['shell', '--script', `$deadline=[DateTime]::UtcNow.AddSeconds(${readySeconds}); while(-not (Test-Path -LiteralPath ${readyFile})) { if([IO.File]::Exists(${errorFile})) { throw [IO.File]::ReadAllText(${errorFile}) }; if([DateTime]::UtcNow -gt $deadline) { throw 'Desktop agent startup timed out; inspect its task output' }; Start-Sleep -Milliseconds 200 }; Write-Output ([IO.File]::ReadAllText(${readyFile}))`, '--timeout', String(readyTimeout), '--detach']);
       this.readyTaskId = readyTask.task?.id || readyTask.id || readyTask.taskId;
       if (!this.readyTaskId) throw new Error('wdb did not identify the startup watcher task');
       this.checkOpen();
-      const waiting = await this.wdb.run(['task', 'wait', this.readyTaskId, '--wait-timeout', '40000'], { signal: this.abort.signal });
+      const waiting = await this.wdb.run(['task', 'wait', this.readyTaskId, '--wait-timeout', String(readyTimeout)], { signal: this.abort.signal, timeout: readyTimeout + 10000 });
       this.readyTaskId = null;
       const readiness=JSON.parse(shellResult(waiting));
       if (!Number.isInteger(readiness.port) || readiness.port<1024 || readiness.port>65535) throw new Error('Invalid desktop agent port');
@@ -119,8 +122,10 @@ class Session extends EventEmitter {
         if (message.type === TYPES.HELLO) {
           const hello = JSON.parse(message.payload);
           if (this.hello || hello.version !== 1 || hello.codec !== 'h264' || (hello.container !== undefined && !['mp4', 'nut'].includes(hello.container)) || !Number.isInteger(hello.width) || !Number.isInteger(hello.height) || hello.width < 2 || hello.height < 2 || hello.width > 8192 || hello.height > 8192) throw new Error('Invalid agent handshake');
+          if (this.options.elevatedControl && hello.inputBackend !== 'winrt-input-injector-elevated') throw new Error('The Windows server did not establish the administrator input helper');
           this.hello = true; socket.setTimeout(20000); this.emit('log', `${hello.capture || 'capture'} → ${hello.scaling || 'scaling'} → ${hello.encoder || 'h264'}; ${hello.width}x${hello.height}`);
-          if (hello.inputBackend === 'winrt-input-injector') this.emit('log', 'Input: Windows WinRT InputInjector');
+          if (hello.inputBackend === 'winrt-input-injector') this.emit('log', 'Input: Windows WinRT InputInjector (use --elevated-control for administrator windows)');
+          if (hello.inputBackend === 'winrt-input-injector-elevated') this.emit('log', 'Input: Windows WinRT InputInjector (administrator helper)');
           this.emit('hello', hello);
         } else if (message.type === TYPES.VIDEO && this.hello) this.emit('video', message.payload);
         else if (message.type === TYPES.STATS && this.hello) this.emit('server-stats', JSON.parse(message.payload));
