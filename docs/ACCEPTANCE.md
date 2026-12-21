@@ -139,3 +139,10 @@ CI 解码/安装自检不能代替 GUI、业务状态和真实上屏验收。图
 - 首轮断开曾使右 Ctrl 保持按下，导致后续 Ctrl+退格产生 DEL 字符。本轮经过实际状态检查清理该按键，并修正关闭顺序。修复后分别验证了鼠标及键盘的断开释放。活动 UU 时区域拖拽的中间事件少于先前单会话测试，记录为功能验证，未做同口径性能验收。
 - UU 控制会话的真实点击在最初连接时由测试窗口计数确认。WinRT 运行、关闭过程中 UU 画面持续更新；关闭后自动化发送 UU 点击未见应用计数变化，双向手工交互仍待确认。未干预 UU 设置或驱动。
 - 本机 JavaScript 回归 48 通过、0 失败、1 Windows 专属跳过；原生解码回归 6 通过。`npm run check` 和 net48 CompileCheck 均通过，Windows 指针进度回归通过。本轮六个控制会话的独立部署目录均已移除，没有残留对应的 Agent 或编码进程。
+
+### v0.1.5 正式发行与部署
+
+- 正式发行提交 `b1f7029aaafd50343700009fbaf051aa3d6b561a`，GitHub [v0.1.5 Release](https://github.com/robin8yeung/wdb-scrcpy/releases/tag/v0.1.5) 和[发行工作流](https://github.com/robin8yeung/wdb-scrcpy/actions/runs/50737316411) 已成功。Windows server 构建、macOS arm64/x64、Windows x64 三个客户端构建及公开一行安装自检全部通过。
+- 正式服务器 `0.1.5-49b5bc24758e0168`，归档 SHA-256 `49b5bc24758e0168d2107620f926556f79c318f644d7374d5c01625ec39f2642`，Agent SHA-256 `cd5cb9c34d5e437fa84cfb9c11a86d56662d032765e13f33b89fc97ada71c9d1`。服务器目录与全部文件哈希已校验；Windows CI 输入源哈希与 Git 提交的 CRLF 工作区版本一致。
+- 本机 Mac 通过实际 `wdb-scrcpy upgrade` 从 v0.1.4 更新至正式 v0.1.5 arm64，发行包 SHA-256 `8d4069f0cb2853c549b4a6cfaf76233ccdda9bdaa6be5f8cf1888463d69174f4` 与公开清单一致，安装自检通过。
+- 使用正式安装入口连接 `DESKTOP-7FULA9V`，日志确认复用正式 Windows server、使用 WinRT InputInjector，独立 SDL 首帧成功。测试窗口点击计数增加，通过 Ctrl+A 输入 `5`，区域拖拽收到连续事件并到达目标，滚轮实际将列表从第 30 行滚动至第 39 行，Ctrl 状态恢复未按下，会话正常退出。已关闭本轮专用测试窗口及 UU 测试连接，临时构建目录已清理，目标设备保留正式 v0.1.5 服务器缓存。
