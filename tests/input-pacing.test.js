@@ -8,7 +8,7 @@ function fixture(t) {
   const session = new Session({ noControl: false });
   const messages = [];
   const socket = session.socket = new EventEmitter();
-  socket.write = bytes => { messages.push(JSON.parse(bytes.subarray(5))); return true; };
+  socket.write = bytes => { const message=JSON.parse(bytes.subarray(5)); messages.push(message); if(message.type==='stop') socket.emit('close'); return true; };
   socket.end = bytes => { socket.write(bytes); socket.emit('close'); };
   socket.resume = () => {};
   socket.destroy = () => { socket.destroyed = true; };

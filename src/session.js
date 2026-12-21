@@ -119,7 +119,9 @@ class Session extends EventEmitter {
         if (message.type === TYPES.HELLO) {
           const hello = JSON.parse(message.payload);
           if (this.hello || hello.version !== 1 || hello.codec !== 'h264' || (hello.container !== undefined && !['mp4', 'nut'].includes(hello.container)) || !Number.isInteger(hello.width) || !Number.isInteger(hello.height) || hello.width < 2 || hello.height < 2 || hello.width > 8192 || hello.height > 8192) throw new Error('Invalid agent handshake');
-          this.hello = true; socket.setTimeout(20000); this.emit('log', `${hello.capture || 'capture'} → ${hello.scaling || 'scaling'} → ${hello.encoder || 'h264'}; ${hello.width}x${hello.height}`); this.emit('hello', hello);
+          this.hello = true; socket.setTimeout(20000); this.emit('log', `${hello.capture || 'capture'} → ${hello.scaling || 'scaling'} → ${hello.encoder || 'h264'}; ${hello.width}x${hello.height}`);
+          if (hello.inputBackend === 'winrt-input-injector') this.emit('log', 'Input: Windows WinRT InputInjector');
+          this.emit('hello', hello);
         } else if (message.type === TYPES.VIDEO && this.hello) this.emit('video', message.payload);
         else if (message.type === TYPES.STATS && this.hello) this.emit('server-stats', JSON.parse(message.payload));
         else if (message.type === TYPES.CURSOR && this.hello) this.emit('cursor', validateCursor(message.payload));
@@ -148,7 +150,7 @@ class Session extends EventEmitter {
     if (this.options.noControl && !['ping', 'release', 'stop'].includes(value.type)) throw new Error('Control disabled');
     if (!this.socket || this.socket.destroyed || this.closing) return;
     if (value.type === 'pointer') {
-      // SendInput acknowledges insertion, not completion by Windows. Keep the
+      // Input injection acknowledges submission, not completion by Windows. Keep the
       // newest position rather than building a queue of obsolete drag samples.
       this.pendingPointer = { ...value };
       if (!this.pointerTimer) {
@@ -169,19 +171,29 @@ class Session extends EventEmitter {
     if (this.mediaPaused) { this.mediaPaused = false; this.socket?.resume(); }
     this.closePromise = (async () => {
       await this.preparing?.catch(() => {});
+      let gracefulStop = false;
       if (this.socket && !this.socket.destroyed) {
         const socket = this.socket;
         let timer;
-        const ended = new Promise(resolve => { socket.once('close', resolve); timer = setTimeout(resolve, 2000); });
-        socket.end(frame(TYPES.CONTROL, { type: 'stop' }));
-        await ended; clearTimeout(timer);
+        const ended = new Promise(resolve => { socket.once('close', () => resolve(true)); timer = setTimeout(() => resolve(false), 5000); });
+        // Keep the forward open until the agent has released its input and closed
+        // the connection. A half-close may tear down a WDB forward immediately.
+        if (!socket.writableEnded) socket.write(frame(TYPES.CONTROL, { type: 'stop' }));
+        gracefulStop = await ended; clearTimeout(timer);
       }
       this.dialSocket?.destroy(); this.socket?.destroy();
       await this.forward?.close().catch(() => {});
-      for (const taskId of [this.readyTaskId, this.taskId].filter(Boolean)) await this.wdb.run(['task', 'cancel', taskId, '--reconnect-timeout', '0', '--request-timeout', '1500'], { timeout: 2500 }).catch(e => this.emit('cleanup-warning', e.message));
+      const cancel = taskId => this.wdb.run(['task', 'cancel', taskId, '--reconnect-timeout', '0', '--request-timeout', '6000'], { timeout: 8000 }).catch(e => this.emit('cleanup-warning', e.message));
+      if (this.readyTaskId) await cancel(this.readyTaskId);
+      if (this.taskId) {
+        if (gracefulStop) {
+          try { await this.wdb.run(['task', 'wait', this.taskId, '--wait-timeout', '8000', '--reconnect-timeout', '0', '--request-timeout', '6000'], { timeout: 12000 }); }
+          catch { await cancel(this.taskId); }
+        } else await cancel(this.taskId);
+      }
       if (this.remoteDirectory) {
         const dir = psQuote(this.remoteDirectory);
-        await this.wdb.run(['shell', '--script', `Remove-Item -LiteralPath ${dir} -Recurse -Force -ErrorAction Stop`, '--reconnect-timeout', '0', '--request-timeout', '1500'], { timeout: 2500 }).catch(e => this.emit('cleanup-warning', e.message));
+        await this.wdb.run(['shell', '--script', `Remove-Item -LiteralPath ${dir} -Recurse -Force -ErrorAction Stop`, '--reconnect-timeout', '0', '--request-timeout', '6000'], { timeout: 8000 }).catch(e => this.emit('cleanup-warning', e.message));
       }
       if (this.localDirectory) await fs.rm(this.localDirectory, { recursive: true, force: true });
       this.emit('closed');

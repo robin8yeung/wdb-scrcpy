@@ -7,9 +7,11 @@ const { Session } = require('../src/session');
 const { TYPES, Decoder, frame } = require('../src/protocol');
 test('actual TCP agent framing delivers hello/video and authenticated control; cleanup is idempotent', async t => {
   let agentSocket;
+  let released = false, prematureHalfClose = false;
   const gotAuth = Promise.withResolvers(), gotKey = Promise.withResolvers();
   const server = net.createServer(socket => {
     agentSocket = socket; const parser = new Decoder(); socket.pipe(parser);
+    socket.on('end', () => { if (!released) prematureHalfClose = true; });
     parser.on('data', ({ payload }) => {
       const control = JSON.parse(payload);
       if (control.type === 'auth') {
@@ -17,13 +19,18 @@ test('actual TCP agent framing delivers hello/video and authenticated control; c
         socket.write(frame(TYPES.HELLO, { version: 1, codec: 'h264', width: 640, height: 480 }));
         socket.write(frame(TYPES.VIDEO, Buffer.from([1, 2, 3, 4])));
       } else if (control.type === 'key') gotKey.resolve(control);
-      else if (control.type === 'stop') socket.end();
+      else if (control.type === 'stop') {
+        // The transport must stay open while the Windows agent releases input.
+        setTimeout(() => { released = true; socket.end(); }, 50);
+      }
     });
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => { agentSocket?.destroy(); await new Promise(resolve => server.close(resolve)); });
   let forwardsClosed = 0;
-  const session = new Session({}, { run: async () => ({}) });
+  const taskCalls = [];
+  const session = new Session({}, { run: async args => { taskCalls.push(args); return {}; } });
+  session.taskId = 'fixture-agent';
   session.forward = { host: '127.0.0.1', port: server.address().port, close: async () => { forwardsClosed++; } };
   t.after(() => session.close());
   const hello = once(session, 'hello'), video = once(session, 'video');
@@ -32,6 +39,8 @@ test('actual TCP agent framing delivers hello/video and authenticated control; c
   assert.equal((await hello)[0].width, 640); assert.deepEqual((await video)[0], Buffer.from([1, 2, 3, 4]));
   session.control({ type: 'key', code: 'KeyA', down: true }); assert.equal((await gotKey.promise).down, true);
   await Promise.all([session.close(), session.close()]); assert.equal(forwardsClosed, 1);
+  assert.equal(released, true); assert.equal(prematureHalfClose, false);
+  assert.deepEqual(taskCalls.map(args => args.slice(0, 3)), [['task', 'wait', 'fixture-agent']]);
 });
 test('shutdown during asynchronous deployment waits and removes only its own directory', async () => {
   const pending = Promise.withResolvers(); let unblock;

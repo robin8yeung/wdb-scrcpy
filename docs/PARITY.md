@@ -18,10 +18,10 @@
 | 音频转发、播放、音频单独模式 | WASAPI loopback / 麦克风 | 待实现 |
 | 音频源、重复播放、编解码选择 | Opus/AAC/FLAC/PCM、声道/码率/缓冲 | 待实现；不模拟 Android 通话源 |
 | 视音频录制、无窗口录制、时限 | 本机 MP4/MKV/音频封装、时间戳同步 | 待实现 |
-| 键盘、快捷键、文本、只读 | SendInput、Unicode、`--no-control` | 原生鼠标/普通按键/Ctrl+A/Unicode 文本粘贴已在 Mac→Windows 验证；IME、布局、只读完整矩阵待验收 |
-| 鼠标移动、点击、拖拽、滚轮、侧键 | SendInput、物理像素坐标 | 原型；混合 DPI / 负坐标 / UIPI 待验收 |
+| 键盘、快捷键、文本、只读 | WinRT InputInjector、Unicode、`--no-control` | Mac→Windows 实际编辑、导航、Ctrl+A、键盘断开释放已在 UU 活跃时验证；IME、布局、只读完整矩阵待验收 |
+| 鼠标移动、点击、拖拽、滚轮、侧键 | WinRT InputInjector、物理像素坐标 | Mac→Windows 左、中、右键、拖拽区域及窗口、正负滚轮、断开释放已在 UU 活跃时验证；侧键、混合 DPI、负坐标矩阵待验收 |
 | 相对鼠标、鼠标捕获、按键绑定 | 原始输入/Pointer Lock | 待实现 |
-| SDK/UHID/AOA 键鼠模式 | 普通注入、虚拟 HID 驱动、USB HID | 映射待定；普通 SendInput 不等于 HID |
+| SDK/UHID/AOA 键鼠模式 | WinRT 输入注入、虚拟 HID 驱动、USB HID | 映射待定；WinRT 输入注入尚未提供独立虚拟 HID 设备 |
 | 手柄 | 本机手柄 → 远端虚拟手柄 | 待实现；需要独立驱动交付与授权 |
 | 多点触摸、缩放/旋转/倾斜手势 | Windows InjectTouchInput | 待实现；不冒充鼠标点击 |
 | 双向剪贴板、自动同步开关、粘贴 | 桌面剪贴板事件、STA、系统权限 | 本机文本粘贴→Unicode 注入已验证；双向同步/自动同步开关/图片文件仍待实现 |
@@ -49,4 +49,4 @@
 
 v0.1.1 所用的 WGC 会话级光标排除、最新帧编码、位置合并已在指定 Windows 同机验证；完整设备/驱动矩阵和 UU 同口径延迟对照尚未覆盖。每轮拖拽验收控制在 20 秒内，真实窗口拖动与色块拖动分开记录。
 
-维护命令 `wdb-scrcpy upgrade` 是本项目的独立发行能力。v0.1.4 新增 Windows 指针停滞检测及明确错误退出，实际第三方输入阻断仍需释放对应会话。
+维护命令 `wdb-scrcpy upgrade` 是本项目的独立发行能力。v0.1.4 新增 Windows 指针停滞检测及明确错误退出。2026-12-21 真机复查发现普通用户 SendInput 在高完整性前台应用中停滞，开发版改用 WinRT InputInjector 完成真实键鼠和断开释放验收，详见 [ACCEPTANCE.md](ACCEPTANCE.md)。独立虚拟 HID 输入模式未实现。

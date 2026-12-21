@@ -19,7 +19,19 @@ function run(exe, args) {
   return r.stdout;
 }
 const compiler = path.join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe');
-run(compiler, ['/nologo', '/optimize+', '/platform:x64', '/target:exe', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/win32icon:' + path.join(root, 'assets/icons/app.ico'), '/out:' + path.join(stage, 'WdbScrcpyAgent.exe'), path.join(root, 'agent/DesktopAgent.cs'), path.join(root, 'agent/AgentHost.cs'), path.join(root, 'agent/CursorMonitor.cs'), path.join(root, 'agent/PointerProgress.cs')]);
+const winMetadata = path.join(process.env.SystemRoot, 'System32/WinMetadata');
+let winrtReferences = ['Windows.UI.winmd', 'Windows.Foundation.winmd'].map(name => path.join(winMetadata, name));
+if (!winrtReferences.every(file => fs.existsSync(file))) {
+  // Windows build hosts also have the SDK's combined WinRT metadata, even
+  // when an installed server OS omits the desktop-specific metadata files.
+  const union = path.join(process.env['ProgramFiles(x86)'], 'Windows Kits/10/UnionMetadata');
+  const metadata = fs.readdirSync(union).filter(name => /^10\.0\.\d+\.\d+$/.test(name))
+    .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+    .map(name => path.join(union, name, 'Windows.winmd')).find(file => fs.existsSync(file));
+  if (!metadata) throw new Error('Windows SDK WinRT metadata is missing');
+  winrtReferences = [metadata];
+}
+run(compiler, ['/nologo', '/optimize+', '/platform:x64', '/target:exe', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Runtime.dll', '/r:System.Runtime.WindowsRuntime.dll', ...winrtReferences.map(file => '/r:' + file), '/win32icon:' + path.join(root, 'assets/icons/app.ico'), '/out:' + path.join(stage, 'WdbScrcpyAgent.exe'), path.join(root, 'agent/DesktopAgent.cs'), path.join(root, 'agent/AgentHost.cs'), path.join(root, 'agent/CursorMonitor.cs'), path.join(root, 'agent/PointerProgress.cs')]);
 const pointerTest = path.join(root, '.runtime/pointer-progress-test.exe');
 run(compiler, ['/nologo', '/target:exe', '/r:System.Drawing.dll', '/out:' + pointerTest, path.join(root, 'agent/PointerProgress.cs'), path.join(root, 'tests/PointerProgressTest.cs')]);
 run(pointerTest, []);

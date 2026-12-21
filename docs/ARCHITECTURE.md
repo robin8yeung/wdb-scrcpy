@@ -9,7 +9,7 @@ wdb-scrcpy CLI（Node）
     │      ↓ 官方 Windows WDB（不修改）
     │    独立普通用户桌面端（C# / .NET Framework）
     │      ├─ FFmpeg Desktop Duplication → GPU 缩放 → Quick Sync / Media Foundation → H.264 NUT
-    │      └─ Windows SendInput / Unicode / 物理坐标
+    │      └─ Windows WinRT InputInjector / Unicode / 物理坐标
     │
     └─ 标准管道 ↔ SDL / FFmpeg 原生窗口
          视频：libavformat → libavcodec → SDL YUV texture
@@ -24,7 +24,7 @@ CLI 启动独立原生窗口，不启动浏览器或本机 Web 服务。窗口�
 
 CLI 通过父管道租约监督wdb fork forward 子进程；父进程异常死亡时，EOF 触发回收。CLI 持有wdb fork 进程、forward、桌面 TCP、原生子进程和媒体管道。原生窗口关闭时发送 release/stop，CLI 停止输入并关闭本次桌面端、编码器、转发及临时目录；Ctrl+C 同样回收。没有输入自动重放。原生端解码线程只保留最新待显示帧；压缩媒体写入队列上限 4 MiB，控制队列上限 64 KiB，超限明确断开，不丢任意压缩字节后继续解码。
 
-桌面端通过普通用户 shell 启动，不使用 SYSTEM。wdb fork 负责外部认证/TLS，独立桌面端仅监听 loopback，另验证每会话随机令牌。编码进程归属 kill-on-close Job。源显示器采用 Per-monitor V2 线程上下文读取原生物理矩形，以 SendInput 的绝对虚拟桌面坐标映射输入，防止高 DPI 虚拟化导致画面与点击错位。混合 DPI 多屏、布局变化和安全桌面仍需专门验收。
+桌面端通过普通用户 shell 启动。wdb fork 负责外部认证/TLS，独立桌面端仅监听 loopback，另验证每会话随机令牌。编码进程归属 kill-on-close Job。通过认证后，控制模式打开 Windows WinRT InputInjector，每个会话使用其独立输入对象；只读模式无需初始化。源显示器采用 Per-monitor V2 线程上下文读取原生物理矩形，以 WinRT 的绝对虚拟桌面坐标映射输入，防止高 DPI 虚拟化导致画面与点击错位。输入需要登录用户的 Default 桌面，锁屏及 UAC 安全桌面仍受保护。混合 DPI 多屏和布局变化仍需专门验收。
 
 ## 桌面协议 v1
 
@@ -71,6 +71,6 @@ Windows 使用当前普通用户桌面的 WinEvent 光标变化通知，无全�
 
 ## dev.3 输入与媒体背压
 
-鼠标位置每 16ms 至多提交一个最新采样；按钮、按键、滚轮和文本前先提交最新位置，失焦释放与停止丢弃待发送移动。SendInput 返回只代表插入，不代表 Windows 已完成处理；原来每个位置都发送会使拖窗输入落后。键与按钮事件保持顺序，不合并，也不在断线后重放。
+鼠标位置每 16ms 至多提交一个最新采样；按钮、按键、滚轮和文本前先提交最新位置，失焦释放与停止丢弃待发送移动。WinRT API 返回后仍以实际物理光标检测输入进度。键与按钮事件保持顺序，不合并，也不在断线后重放。
 
 原生解码器输入管道阻塞时暂停读取远端媒体，排空后恢复，使压力传回同步编码器；编码器随后读取最新捕获帧。会话停止取消移动定时器并恢复必要的读方向以完成关闭。编码包头和载荷作为一次写入发送，减少细碎 TCP 写入。
