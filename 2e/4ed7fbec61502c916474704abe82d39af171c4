@@ -1,0 +1,47 @@
+install.ps1
+  8137335461988282 25-30
+docs/ACCEPTANCE.md
+  8137335461988282 13,31
+docs/RELEASE-NOTES.md
+  8137335461988282 6-8,10,12
+install.sh
+  8137335461988282 26-37
+tests/install.test.js
+  8137335461988282 11,47-86
+README.md
+  8137335461988282 24,68
+.github/workflows/release.yml
+  8137335461988282 21,150
+docs/INSTALL.md
+  8137335461988282 11-12,23
+docs/PARITY.md
+  8137335461988282 11,39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.9.7",
+  "base_commit_sha": "2e4ed7fbec61502c916474704abe82d39af171c4",
+  "prompts": {
+    "8137335461988282": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27df2-83e9-7150-b533-a95e1e4d42f3",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Yang.YueBin <yangyuebin@cvte.com>",
+      "messages": [],
+      "total_additions": 78,
+      "total_deletions": 16,
+      "accepted_lines": 76,
+      "overriden_lines": 0,
+      "messages_url": "https://gitai.cvte.com/cas/7499e7acacdf0465994ff87a7e5387dd1bfeac60ba804612aa28673ee351f551",
+      "token_usage": {
+        "input_tokens": 4580458,
+        "output_tokens": 1473713,
+        "cache_read_tokens": 510220316,
+        "cache_creation_tokens": null,
+        "total_cost": null
+      }
+    }
+  }
+}
