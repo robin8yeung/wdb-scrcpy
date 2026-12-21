@@ -1,0 +1,35 @@
+.github/workflows/release.yml
+  8137335461988282 147
+.github/workflows/install.yml
+  8137335461988282 1-20
+scripts/smoke-install.js
+  8137335461988282 11-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.9.7",
+  "base_commit_sha": "385196ba187f5c5f85dbba65eb31e28c64da7744",
+  "prompts": {
+    "8137335461988282": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27df2-83e9-7150-b533-a95e1e4d42f3",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Yang.YueBin <yangyuebin@cvte.com>",
+      "messages": [],
+      "total_additions": 26,
+      "total_deletions": 12,
+      "accepted_lines": 26,
+      "overriden_lines": 0,
+      "messages_url": "https://gitai.cvte.com/cas/ecff25cc7c4938fd993d1f35ec4c27606e318f08112fa94296c23f0ea3a30a49",
+      "token_usage": {
+        "input_tokens": 4580458,
+        "output_tokens": 1473713,
+        "cache_read_tokens": 510220316,
+        "cache_creation_tokens": null,
+        "total_cost": null
+      }
+    }
+  }
+}
